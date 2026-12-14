@@ -33,13 +33,7 @@ import {
   Camera,
   Upload,
   Trash2,
-  Database,
-  Loader2,
 } from "lucide-react";
-import {
-  LegacyMasterMigrationProgress,
-  migrateLegacyEmployeesAndVehiclesToAdmin,
-} from "../services/legacyMasterDataMigration";
 import {
   Employee,
   EMPLOYEE_GRADES,
@@ -237,46 +231,12 @@ export function EmployeeManagement({
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
-  const [showLegacyImportConfirm, setShowLegacyImportConfirm] = useState<boolean>(false);
-  const [isMigratingLegacy, setIsMigratingLegacy] = useState<boolean>(false);
-  const [legacyMigrationProgress, setLegacyMigrationProgress] =
-    useState<LegacyMasterMigrationProgress | null>(null);
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
     setToastMessage({ text, type });
     setTimeout(() => {
       setToastMessage(null);
-    }, 5000);
-  };
-
-  const handleConfirmLegacyImport = async () => {
-    if (isMigratingLegacy) return;
-    setIsMigratingLegacy(true);
-    try {
-      const result = await migrateLegacyEmployeesAndVehiclesToAdmin((prog) => {
-        setLegacyMigrationProgress(prog);
-      });
-      if (!result.success) {
-        showToast(
-          result.error || "ไม่สามารถดึงข้อมูลจากฐานข้อมูลเดิมได้",
-          "error"
-        );
-        return;
-      }
-      setShowLegacyImportConfirm(false);
-      showToast(
-        `ดึงข้อมูลสำเร็จ! พนักงาน ${result.employeesWritten} คน และรายชื่อรถ ${result.vehiclesWritten} คัน`,
-        "success"
-      );
-      onLogTransaction?.(
-        `ดึงรายชื่อพนักงาน (${result.employeesWritten} คน) และรายชื่อรถ (${result.vehiclesWritten} คัน) จากฐานข้อมูลเก่าแบบอ่านอย่างเดียว`,
-        "tmt-wms-admin",
-        "Completed"
-      );
-    } finally {
-      setIsMigratingLegacy(false);
-      setLegacyMigrationProgress(null);
-    }
+    }, 4000);
   };
 
   const todayDate = useMemo(() => {
@@ -1052,22 +1012,6 @@ export function EmployeeManagement({
                 </button>
               </>
             )}
-            {!lockedDepartment && (
-              <button
-                type="button"
-                className={EMP_BTN_COMPACT_SECONDARY}
-                onClick={() => setShowLegacyImportConfirm((prev) => !prev)}
-                disabled={isMigratingLegacy}
-                title="ดึงรายชื่อพนักงานและรายชื่อรถจากฐานข้อมูลเดิม (อ่านอย่างเดียว)"
-              >
-                {isMigratingLegacy ? (
-                  <Loader2 size={12} className="animate-spin" />
-                ) : (
-                  <Database size={12} />
-                )}
-                <span>ดึงพนักงาน &amp; รถจากฐานเก่า</span>
-              </button>
-            )}
             <button
               type="button"
               className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#087eaf] bg-[#087eaf] px-2.5 !text-[11.5px] font-semibold !leading-none text-white whitespace-nowrap shrink-0 transition-colors hover:border-[#075985] hover:bg-[#075985] cursor-pointer"
@@ -1078,50 +1022,6 @@ export function EmployeeManagement({
             </button>
           </div>
         </div>
-
-        {/* Inline Confirmation Bar for Read-Only Legacy Master Data Import */}
-        {!lockedDepartment && showLegacyImportConfirm && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-sky-200 bg-sky-50/90 px-3.5 py-2.5 text-[12px] text-sky-950 dark:border-sky-900/70 dark:bg-sky-950/40 dark:text-sky-100">
-            <div className="flex items-center gap-2 min-w-0">
-              <Database size={15} className="shrink-0 text-sky-600 dark:text-sky-400" />
-              <div className="min-w-0">
-                <div className="font-bold">
-                  ยืนยันดึงข้อมูลเฉพาะ รายชื่อพนักงาน และ รายชื่อรถ จากฐานข้อมูลเดิม
-                </div>
-                <div className="text-[11px] opacity-85">
-                  {legacyMigrationProgress
-                    ? legacyMigrationProgress.message
-                    : "ระบบจะอ่านข้อมูลจาก winter-planet-qdzmz แบบอ่านอย่างเดียว (ไม่แก้ไขหรือลบของเก่า) แล้วบันทึกลง tmt-wms-admin"}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowLegacyImportConfirm(false)}
-                disabled={isMigratingLegacy}
-                className={EMP_BTN_COMPACT_SECONDARY}
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmLegacyImport}
-                disabled={isMigratingLegacy}
-                className="inline-flex h-[28px] items-center gap-1.5 rounded-[4px] bg-[#087eaf] px-3 !text-[11.5px] font-semibold !leading-none text-white transition-colors hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
-              >
-                {isMigratingLegacy ? (
-                  <Loader2 size={12} className="animate-spin" />
-                ) : (
-                  <Database size={12} />
-                )}
-                <span>
-                  {isMigratingLegacy ? "กำลังดึงข้อมูล..." : "ยืนยันดึงข้อมูลตอนนี้"}
-                </span>
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Compact Filter and Search Bar */}
         <div className="grid grid-cols-1 gap-2 border-b border-[#e5eaee] bg-white px-3.5 py-2.5 sm:grid-cols-2 lg:grid-cols-12 items-center dark:border-[#1e3a5f] dark:bg-[#111e38]">

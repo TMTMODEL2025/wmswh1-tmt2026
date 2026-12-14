@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Database,
   KeyRound,
   Loader2,
   LogOut,
@@ -23,10 +22,6 @@ import {
 import { Employee, WmsSectionId } from "../types/officer";
 import { normalizeEmployeeIdInput, useAuth } from "../contexts/AuthContext";
 import { WmsEmployeeSyncStatus } from "../services/authWorkforceService";
-import {
-  LegacyMasterMigrationProgress,
-  migrateLegacyEmployeesAndVehiclesToAdmin,
-} from "../services/legacyMasterDataMigration";
 import {
   getSectionMeta,
   resolveEmployeeAllowedSections,
@@ -80,12 +75,6 @@ export function LoginGateModal({
   const [adminPhone, setAdminPhone] = useState<string>("");
   const [promoteEmployeeId, setPromoteEmployeeId] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [isMigratingLegacy, setIsMigratingLegacy] = useState<boolean>(false);
-  const [legacyMigrationProgress, setLegacyMigrationProgress] =
-    useState<LegacyMasterMigrationProgress | null>(null);
-  const [legacyMigrationSuccessMsg, setLegacyMigrationSuccessMsg] = useState<
-    string | null
-  >(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -164,37 +153,6 @@ export function LoginGateModal({
       // handled via syncStatus
     } finally {
       setIsRetryingSync(false);
-    }
-  };
-
-  const handleMigrateLegacyMasterData = async () => {
-    if (isMigratingLegacy || isSubmitting) return;
-    setErrorMsg(null);
-    setLegacyMigrationSuccessMsg(null);
-    setIsMigratingLegacy(true);
-    try {
-      const result = await migrateLegacyEmployeesAndVehiclesToAdmin((prog) => {
-        setLegacyMigrationProgress(prog);
-      });
-      if (!result.success) {
-        setErrorMsg(
-          result.error || "ไม่สามารถดึงข้อมูลพนักงานและรายชื่อรถจากฐานข้อมูลเดิมได้"
-        );
-        return;
-      }
-      setLegacyMigrationSuccessMsg(
-        `ดึงข้อมูลสำเร็จ! พนักงาน ${result.employeesWritten} คน และรายชื่อรถ ${result.vehiclesWritten} คัน (ฐานข้อมูลเดิมไม่ถูกแก้ไข)`
-      );
-      setShowAdminSetupView(false);
-      if (onRetrySync) {
-        await onRetrySync();
-      }
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 80);
-    } finally {
-      setIsMigratingLegacy(false);
-      setLegacyMigrationProgress(null);
     }
   };
 
@@ -373,64 +331,6 @@ export function LoginGateModal({
             <div className="flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
               <span className="font-medium leading-relaxed">{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Legacy Migration Success Banner */}
-          {legacyMigrationSuccessMsg && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200">
-              <CheckCircle2
-                size={16}
-                className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"
-              />
-              <span className="font-semibold leading-relaxed">
-                {legacyMigrationSuccessMsg}
-              </span>
-            </div>
-          )}
-
-          {/* One-Click Read-Only Legacy Importer (Employees & Vehicles Only) when new DB has <= 5 employees */}
-          {!currentUser && employees.length <= 5 && (
-            <div className="rounded-lg border border-sky-300 bg-sky-50/90 px-3.5 py-3 text-xs text-sky-950 dark:border-sky-800/70 dark:bg-sky-950/35 dark:text-sky-100">
-              <div className="flex items-start gap-2.5">
-                <Database
-                  size={16}
-                  className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold">
-                    ดึงรายชื่อพนักงาน &amp; รายชื่อรถจากฐานข้อมูลเก่า
-                  </div>
-                  <div className="mt-0.5 text-[11px] leading-relaxed opacity-85">
-                    คัดลอกเฉพาะ <strong>รายชื่อพนักงาน</strong> และ{" "}
-                    <strong>รายชื่อรถ</strong> จากฐานข้อมูลเดิมแบบอ่านอย่างเดียวลง{" "}
-                    <span className="font-mono">tmt-wms-admin</span> โดยไม่แก้ไขข้อมูลเก่า
-                  </div>
-                  {legacyMigrationProgress && (
-                    <div className="mt-2 flex items-center gap-1.5 rounded-md bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800 dark:bg-[#0b1329]/80 dark:text-sky-300">
-                      <Loader2 size={12} className="shrink-0 animate-spin" />
-                      <span>{legacyMigrationProgress.message}</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleMigrateLegacyMasterData}
-                    disabled={isMigratingLegacy || isSubmitting}
-                    className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-sky-600 px-3 text-xs font-bold text-white transition hover:bg-sky-700 disabled:opacity-60"
-                  >
-                    {isMigratingLegacy ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Database size={14} />
-                    )}
-                    <span>
-                      {isMigratingLegacy
-                        ? "กำลังดึงข้อมูลจากฐานข้อมูลเก่า..."
-                        : "ดึงรายชื่อพนักงาน & รถจากฐานข้อมูลเก่า"}
-                    </span>
-                  </button>
-                </div>
-              </div>
             </div>
           )}
 
