@@ -5,6 +5,26 @@ import {
   getCloudRealtimeEnabled,
 } from "../../services/slitDataService";
 import type { SapMasterItem, SlitBarcodeRecord } from "../SlitFilmManagement";
+import {
+  OVERFLOW_SKID_HEIGHT_Y,
+  OVERFLOW_SKID_LENGTH_Z,
+  OVERFLOW_SKID_PITCH_Z,
+  OVERFLOW_SKID_WIDTH_X,
+  OverflowZoneBounds3D,
+  computeRoadsideOverflowPlacements3D,
+  mapMasterBuildingTo3D,
+  parseOverflowBasketLocation3D,
+} from "./overflowLayout3d";
+
+export {
+  OVERFLOW_SKID_HEIGHT_Y,
+  OVERFLOW_SKID_LENGTH_Z,
+  OVERFLOW_SKID_PITCH_Z,
+  OVERFLOW_SKID_WIDTH_X,
+  mapMasterBuildingTo3D,
+  parseOverflowBasketLocation3D,
+};
+export type { OverflowZoneBounds3D };
 
 export type BlueBasketBuildingId = "E9" | "H2" | "F" | "E10";
 
@@ -118,12 +138,13 @@ export interface BlueBasketWarehouseConfig {
 
 export interface ParsedBasketLocation {
   buildingId: BlueBasketBuildingId;
-  gateId: string; // e.g. "H2" or "H4" (maps to buildingId "H2"), "E9", "F", "E10"
+  gateId: string; // e.g. "H2" or "H4" (maps to buildingId "H2"), "H" for overflow, "E9", "F", "E10"
   rowId: string;
   slotNumber: number; // 1-based
-  basketCode: string; // e.g. E9-A01, H2-A01, H4-A01
+  basketCode: string; // e.g. E9-A01, H2-A01, H4-A01, H-OV01
   layer: 1 | 2;
-  canonicalLocation: string; // e.g. E9-A01-L1, H4-A01-L1
+  canonicalLocation: string; // e.g. E9-A01-L1, H4-A01-L1, H-OV01
+  isOverflow?: boolean;
 }
 
 export interface BasketCoilPlacement {
@@ -159,9 +180,9 @@ export interface BasketLayerState {
 }
 
 export interface BasketSlot3D {
-  basketCode: string; // e.g. E9-A01, H2-A01, H4-A01
+  basketCode: string; // e.g. E9-A01, H2-A01, H4-A01, H-OV01
   buildingId: BlueBasketBuildingId;
-  gateId: string; // e.g. "H2" or "H4" for dual-road Building H2
+  gateId: string; // e.g. "H2" or "H4" for dual-road Building H2, "H" for Building H overflow
   side: "primary" | "opposite";
   rowId: string;
   slotNumber: number; // 1-based
@@ -169,6 +190,8 @@ export interface BasketSlot3D {
   rowIndex: number; // 0-based
   worldX: number;
   worldZ: number;
+  rotationY?: number;
+  isOverflow?: boolean;
   layer1: BasketLayerState;
   layer2: BasketLayerState;
   hasAnyCoil: boolean;
@@ -193,6 +216,8 @@ export interface BuildingBasketLayout3D {
   buildingId: BlueBasketBuildingId;
   config: BlueBasketBuildingConfig;
   slots: BasketSlot3D[];
+  overflowSlots: BasketSlot3D[];
+  overflowZoneBounds: OverflowZoneBounds3D | null;
   slotByCode: Map<string, BasketSlot3D>;
   rowPositions: Array<{
     gateId: string;
@@ -218,6 +243,13 @@ export interface BuildingBasketLayout3D {
     nearFullLayers: number;
     avgUtilizationPercent: number;
     pendingSapCoils: number;
+  };
+  overflowStats: {
+    skidsTotal: number;
+    skidsUsed: number;
+    skidsEmpty: number;
+    totalCoils: number;
+    totalWeightTons: number;
   };
 }
 
@@ -402,6 +434,13 @@ export function parseBasketLocation(
   rawLocation?: string | null
 ): ParsedBasketLocation | null {
   if (!rawLocation) return null;
+
+  // Check temporary roadside overflow skid barcodes first (e.g. H-OV01, H3-OV01, E9-OV01, F-OV02, E10-OV01)
+  const overflowParsed = parseOverflowBasketLocation3D(rawLocation);
+  if (overflowParsed) {
+    return overflowParsed;
+  }
+
   const cleaned = String(rawLocation)
     .trim()
     .toUpperCase()
@@ -526,6 +565,20 @@ export function validateBasketPlacement(
     };
   }
 
+  if (slot.isOverflow && targetLayer !== 1) {
+    return {
+      ok: false,
+      reasonTh:
+        "แคร่เสริมชั่วคราว (OV) วางได้เฉพาะระดับพื้นชั้นเดียว (Layer 1) เท่านั้น ไม่รองรับการซ้อนชั้น 2",
+      reasonEn:
+        "Temporary overflow skids (OV) are single-tier ground level only (Layer 1).",
+      currentUsedWidthMm: 0,
+      nextUsedWidthMm: incomingWidthMm,
+      nextRemainingWidthMm: 0,
+      overflowMm: 0,
+    };
+  }
+
   if (isCradleRackBuilding(slot.buildingId) && targetLayer !== 1) {
     return {
       ok: false,
@@ -563,7 +616,12 @@ export function validateBasketPlacement(
 
   // Blue Basket stacking rule: never place a loaded basket on Layer 2 (L2) while Layer 1 (L1) is still empty
   const isLayer1Empty = slot.layer1.coils.length === 0;
-  if (isBlueBasketBuilding(slot.buildingId) && targetLayer === 2 && isLayer1Empty) {
+  if (
+    !slot.isOverflow &&
+    isBlueBasketBuilding(slot.buildingId) &&
+    targetLayer === 2 &&
+    isLayer1Empty
+  ) {
     return {
       ok: false,
       blockedEmptyLayer1: true,
@@ -603,17 +661,23 @@ export function buildBuildingBasketLayout3D(
   buildingId: BlueBasketBuildingId,
   warehouseConfig: BlueBasketWarehouseConfig,
   activeStockRecords: SlitBarcodeRecord[],
-  sapMasterMap: Map<string, SapMasterItem>
+  sapMasterMap: Map<string, SapMasterItem>,
+  registeredOverflowCodes: string[] = []
 ): BuildingBasketLayout3D {
   const buildingConfig = warehouseConfig.buildings[buildingId];
   const rows = buildingConfig.rows;
 
   // Group active stock records belonging to this building by basketCode + layer
   const coilsByKey = new Map<string, BasketCoilPlacement[]>();
+  const detectedOverflowCodes = new Set<string>(registeredOverflowCodes);
 
   for (const record of activeStockRecords) {
     const parsed = parseBasketLocation(record.location);
     if (!parsed || parsed.buildingId !== buildingId) continue;
+
+    if (parsed.isOverflow) {
+      detectedOverflowCodes.add(parsed.basketCode);
+    }
 
     const batchKey = String(record.batch || "").trim().toUpperCase();
     const sap = sapMasterMap.get(batchKey);
@@ -688,11 +752,11 @@ export function buildBuildingBasketLayout3D(
   const halfCorridorX = roadWidth / 2 + apronWidth; // 3.55m from road center to each portal edge
   const primarySlabWidthDual = Math.max(
     18,
-    primarySpanX + BASKET_OUTER_WIDTH_X + 6.4
+    primarySpanX + BASKET_OUTER_WIDTH_X + 7.6
   );
   const oppositeSlabWidthDual = Math.max(
     18,
-    oppositeSpanX + BASKET_OUTER_WIDTH_X + 6.4
+    oppositeSpanX + BASKET_OUTER_WIDTH_X + 7.6
   );
   const primarySlabCenterX = halfCorridorX + primarySlabWidthDual / 2;
   const oppositeSlabCenterX = -(halfCorridorX + oppositeSlabWidthDual / 2);
@@ -733,7 +797,8 @@ export function buildBuildingBasketLayout3D(
           worldZ = -sideSpanZ / 2 + slotIndex * E10_BAY_PITCH_Z;
         } else if (isDualRoad) {
           // Mirror across central road at X = 0: slot 01 sits nearest the road on both H2 (+X) and H4 (-X)
-          const firstSlotOffsetFromPortal = 4.15;
+          // Setback 5.25m (4.11m clear inside portal) matches E9/F and accommodates 2.86m roadside A-frame overflow racks cleanly
+          const firstSlotOffsetFromPortal = 5.25;
           worldX =
             side === "primary"
               ? halfCorridorX +
@@ -839,10 +904,66 @@ export function buildBuildingBasketLayout3D(
     ? oppositeSlabWidthDual + halfCorridorX * 2 + primarySlabWidthDual
     : Math.max(18, primarySpanX + BASKET_OUTER_WIDTH_X + 6.4);
 
+  // Build automatic roadside Overflow Skid line (e.g. H-OV01..H-OVnn lined along H2 road edge)
+  const overflowPlan = computeRoadsideOverflowPlacements3D({
+    buildingId,
+    codes: Array.from(detectedOverflowCodes),
+    slabWidth,
+    halfCorridorX,
+  });
+
+  const overflowSlots: BasketSlot3D[] = [];
+  let overflowSkidsUsed = 0;
+  let overflowCoils = 0;
+  let overflowWeightKg = 0;
+
+  for (const ov of overflowPlan.placements) {
+    const l1Coils = coilsByKey.get(`${ov.basketCode}#L1`) || [];
+    const layer1 = buildLayerState(ov.basketCode, 1, l1Coils);
+    layer1.locationCode = ov.basketCode;
+    const layer2 = buildLayerState(ov.basketCode, 2, []);
+    const hasAnyCoil = l1Coils.length > 0;
+    const ovGateId = buildingId === "H2" ? "H" : buildingId;
+
+    const ovSlot: BasketSlot3D = {
+      basketCode: ov.basketCode,
+      buildingId,
+      gateId: ovGateId,
+      side: "primary",
+      rowId: "OV",
+      slotNumber: ov.slotNumber,
+      slotIndex: ov.slotIndex,
+      rowIndex: -1,
+      worldX: ov.worldX,
+      worldZ: ov.worldZ,
+      rotationY: ov.rotationY,
+      isOverflow: true,
+      layer1,
+      layer2,
+      hasAnyCoil,
+      totalCoils: l1Coils.length,
+      totalWeightKg: layer1.totalWeightKg,
+      highestActiveLayer: hasAnyCoil ? 1 : 0,
+    };
+
+    overflowSlots.push(ovSlot);
+    slotByCode.set(ov.basketCode, ovSlot);
+
+    if (hasAnyCoil) {
+      overflowSkidsUsed += 1;
+      overflowCoils += l1Coils.length;
+      overflowWeightKg += layer1.totalWeightKg;
+      for (const c of l1Coils) {
+        if (!c.hasSapData) pendingSapCoils += 1;
+      }
+    }
+  }
+
   const maxSpanZ = Math.max(primarySpanZ, oppositeSpanZ);
-  const slabDepth = isE10
+  const baseSlabDepth = isE10
     ? Math.max(21.5, primarySpanZ + E10_BAY_PITCH_Z + 5.2)
     : Math.max(14, maxSpanZ + BASKET_OUTER_DEPTH_Z + 4.8);
+  const slabDepth = Math.max(baseSlabDepth, overflowPlan.minRequiredSlabDepth);
 
   const dualRoadLayout: DualRoadLayoutMeta | undefined = isDualRoad
     ? {
@@ -862,6 +983,8 @@ export function buildBuildingBasketLayout3D(
     buildingId,
     config: buildingConfig,
     slots,
+    overflowSlots,
+    overflowZoneBounds: overflowPlan.zoneBounds,
     slotByCode,
     rowPositions,
     slabWidth,
@@ -881,6 +1004,13 @@ export function buildBuildingBasketLayout3D(
           ? Math.round(utilizationSum / activeBasketLayers)
           : 0,
       pendingSapCoils,
+    },
+    overflowStats: {
+      skidsTotal: overflowSlots.length,
+      skidsUsed: overflowSkidsUsed,
+      skidsEmpty: overflowSlots.length - overflowSkidsUsed,
+      totalCoils: overflowCoils,
+      totalWeightTons: Math.round((overflowWeightKg / 1000) * 100) / 100,
     },
   };
 }

@@ -45,6 +45,10 @@ import {
   removeBasketFromRow,
   removeRowFromBuilding,
   ensureBasketInMasterLayout,
+  parseWarehouseBasketLocation,
+  addOverflowSkidToBuilding,
+  removeOverflowSkidFromBuilding,
+  clearEmptyOverflowSkidsFromBuilding,
   STORAGE_KEY_MASTER_BASKET_LAYOUT,
   MASTER_BASKET_LAYOUT_UPDATED_EVENT,
   STORAGE_KEY_BUILDING_MAX_CAPACITY_TONS,
@@ -54,6 +58,13 @@ import {
   normalizeBuildingMaxCapacityTons,
   BuildingId,
 } from "../data/masterBasketStorage";
+import {
+  isOverflowRowId,
+  formatOverflowSkidId,
+  getNextOverflowSkidNumber,
+  computeBuildingSpaceMetrics,
+  computeAllBuildingsSpaceSummary,
+} from "../utils/slitOverflowManager";
 import {
   showToast,
   showSuccessAlert,
@@ -193,64 +204,6 @@ function calculateBasketTotalWidthMeters(coils: SlitCoilItem[]): number {
 function formatShortBasketName(id: string): string {
   if (!id) return "";
   return id;
-}
-
-function parseWarehouseBasketLocation(rawLoc: string): {
-  bId: "H" | "F" | "E9" | "E10" | "I";
-  rId: string;
-  bNo: string;
-  basketId: string;
-} {
-  let loc = String(rawLoc || "").trim().toUpperCase();
-  loc = loc.replace(/^อาคาร\s*/i, "").trim();
-
-  let bId: "H" | "F" | "E9" | "E10" | "I" = "H";
-  let rest = loc;
-
-  if (/^E-?10(?![0-9])/i.test(loc) && (loc.length <= 4 || /^E-?10[-/_ A-Z]/i.test(loc))) {
-    bId = "E10";
-    rest = loc.replace(/^E-?10\s*[-/_]?\s*/i, "");
-  } else if (/^E-?9(?![0-9])/i.test(loc) && (loc.length <= 3 || /^E-?9[-/_ A-Z]/i.test(loc))) {
-    bId = "E9";
-    rest = loc.replace(/^E-?9\s*[-/_]?\s*/i, "");
-  } else if (loc.startsWith("F")) {
-    bId = "F";
-    if (/^F\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^F\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^F\s*[-/_]?\s*/i, "");
-    }
-  } else if (loc.startsWith("I")) {
-    bId = "I";
-    if (/^I\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^I\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^I\s*[-/_]?\s*/i, "");
-    }
-  } else if (loc.startsWith("H")) {
-    bId = "H";
-    if (/^H\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^H\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^H\s*[-/_]?\s*/i, "");
-    }
-  }
-
-  // Strip optional SAP 'O' prefix before row letter + digits (e.g. H/OE10 -> E10, F/OC13 -> C13)
-  rest = rest.replace(/^O(?=[A-Z]\d)/i, "").trim();
-
-  const rowMatch = rest.match(/[A-Z]/);
-  const rId = rowMatch ? rowMatch[0] : "A";
-
-  const numMatch = rest.match(/\d+/);
-  const bNo = numMatch ? numMatch[0].padStart(2, "0") : "01";
-
-  return {
-    bId,
-    rId,
-    bNo,
-    basketId: `${bId}-${rId}${bNo}`,
-  };
 }
 
 function loadSpaceDataFromInventory(
@@ -664,6 +617,20 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
   const [newCoilWeight, setNewCoilWeight] = useState<number>(0);
   const [newCoilMachine, setNewCoilMachine] = useState<string>("SM01");
 
+  // Inline Overflow Skid Quick-Add Bar State (H-OV01, H-OV02...)
+  const [isOverflowAddBarOpen, setIsOverflowAddBarOpen] = useState<boolean>(false);
+  const [overflowAddMode, setOverflowAddMode] = useState<"batch" | "custom">("batch");
+  const [overflowAddCount, setOverflowAddCount] = useState<string>("1");
+  const [overflowCustomNo, setOverflowCustomNo] = useState<string>("");
+  const [pendingDeleteOverflowId, setPendingDeleteOverflowId] = useState<string | null>(null);
+  const [isConfirmClearEmptyOverflow, setIsConfirmClearEmptyOverflow] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsOverflowAddBarOpen(false);
+    setPendingDeleteOverflowId(null);
+    setIsConfirmClearEmptyOverflow(false);
+  }, [activeBuildingId]);
+
   // Recompute basket contents directly from live Cloud Firestore data
   useEffect(() => {
     const syncData = () => {
@@ -751,58 +718,34 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
 
     // Compute updated building summaries and combined summary snapshot immediately for atomic Cloud Firestore sync
     const updatedBuildingSummaries = spaceData.map((b) => {
-      let totalB = 0;
-      let usedB = 0;
-      let totalCoils = 0;
-      let totalInboundWeight = 0;
-      b.rows.forEach((r) => {
-        r.baskets.forEach((bk) => {
-          totalB++;
-          if (bk.status === "occupied" || bk.status === "full") usedB++;
-          totalCoils += bk.coils.length;
-          totalInboundWeight += bk.coils.reduce((sum, c) => sum + (Number(c.weightKg) || 0), 0);
-        });
-      });
-      const percent = totalB > 0 ? Math.round((usedB / totalB) * 100) : 0;
-      const maxCapacityTons = updated[b.buildingId] ?? 8000;
-      const usedSpaceTons = Number((totalInboundWeight / 1000).toFixed(3));
-      const remainingSpaceTons = Number((maxCapacityTons - usedSpaceTons).toFixed(3));
-      const spaceUsagePercent = maxCapacityTons > 0 ? Math.round((usedSpaceTons / maxCapacityTons) * 100) : 0;
-
+      const metrics = computeBuildingSpaceMetrics(b.rows, updated[b.buildingId] ?? 8000);
       return {
         buildingId: b.buildingId,
         buildingNameTh: b.buildingNameTh,
-        percent,
-        totalBaskets: totalB,
-        usedBaskets: usedB,
-        totalCoils,
-        maxCapacityTons,
-        usedSpaceTons,
-        remainingSpaceTons,
-        spaceUsagePercent,
+        percent: metrics.percent,
+        totalBaskets: metrics.totalBaskets,
+        usedBaskets: metrics.usedBaskets,
+        totalCoils: metrics.totalCoils,
+        maxCapacityTons: metrics.maxCapacityTons,
+        usedSpaceTons: metrics.usedSpaceTons,
+        remainingSpaceTons: metrics.remainingSpaceTons,
+        spaceUsagePercent: metrics.spaceUsagePercent,
       };
     });
 
-    const totalMaxCapacityTons = updatedBuildingSummaries.reduce((sum, b) => sum + b.maxCapacityTons, 0);
-    const totalUsedSpaceTons = Number(
-      updatedBuildingSummaries.reduce((sum, b) => sum + b.usedSpaceTons, 0).toFixed(3)
+    const combinedMetrics = computeAllBuildingsSpaceSummary(
+      spaceData.map((b) => computeBuildingSpaceMetrics(b.rows, updated[b.buildingId] ?? 8000))
     );
-    const totalRemainingSpaceTons = Number((totalMaxCapacityTons - totalUsedSpaceTons).toFixed(3));
-    const totalBaskets = updatedBuildingSummaries.reduce((sum, b) => sum + b.totalBaskets, 0);
-    const totalUsedBaskets = updatedBuildingSummaries.reduce((sum, b) => sum + b.usedBaskets, 0);
-    const totalCoils = updatedBuildingSummaries.reduce((sum, b) => sum + b.totalCoils, 0);
-    const basketPercent = totalBaskets > 0 ? Math.round((totalUsedBaskets / totalBaskets) * 100) : 0;
-    const spacePercent = totalMaxCapacityTons > 0 ? Math.round((totalUsedSpaceTons / totalMaxCapacityTons) * 100) : 0;
 
     const summarySnapshot = {
-      totalMaxCapacityTons,
-      totalUsedSpaceTons,
-      totalRemainingSpaceTons,
-      totalBaskets,
-      totalUsedBaskets,
-      totalCoils,
-      basketPercent,
-      spacePercent,
+      totalMaxCapacityTons: combinedMetrics.totalMaxCapacityTons,
+      totalUsedSpaceTons: combinedMetrics.totalUsedSpaceTons,
+      totalRemainingSpaceTons: combinedMetrics.totalRemainingSpaceTons,
+      totalBaskets: combinedMetrics.totalBaskets,
+      totalUsedBaskets: combinedMetrics.totalUsedBaskets,
+      totalCoils: combinedMetrics.totalCoils,
+      basketPercent: combinedMetrics.basketPercent,
+      spacePercent: combinedMetrics.spacePercent,
       buildings: updatedBuildingSummaries,
     };
     lastSyncedSummaryRef.current = JSON.stringify(summarySnapshot);
@@ -824,7 +767,7 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     return spaceData.find((b) => b.buildingId === activeBuildingId) || spaceData[0];
   }, [spaceData, activeBuildingId]);
 
-  // Overall Statistics for Current Building
+  // Overall Statistics for Current Building (Standard Baskets separated from Overflow Skids)
   const buildingStats = useMemo(() => {
     let totalBaskets = 0;
     let availableBaskets = 0;
@@ -836,17 +779,20 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     let totalCoilCount = 0;
 
     currentBuilding.rows.forEach((row) => {
+      const isOv = isOverflowRowId(row.rowId);
       row.baskets.forEach((basket) => {
-        totalBaskets++;
-        maxWeightCapacityKg += basket.maxCapacityKg;
         const currentBasketWeight = basket.coils.reduce((sum, c) => sum + c.weightKg, 0);
         totalWeightKg += currentBasketWeight;
         totalCoilCount += basket.coils.length;
 
-        if (basket.status === "available") availableBaskets++;
-        else if (basket.status === "occupied") occupiedBaskets++;
-        else if (basket.status === "full") fullBaskets++;
-        else if (basket.status === "maintenance") maintenanceBaskets++;
+        if (!isOv) {
+          totalBaskets++;
+          maxWeightCapacityKg += basket.maxCapacityKg;
+          if (basket.status === "available") availableBaskets++;
+          else if (basket.status === "occupied") occupiedBaskets++;
+          else if (basket.status === "full") fullBaskets++;
+          else if (basket.status === "maintenance") maintenanceBaskets++;
+        }
       });
     });
 
@@ -867,69 +813,34 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     };
   }, [currentBuilding]);
 
-  // Building Summaries for Tab Badges & Building Space Cards
+  // Building Summaries for Tab Badges & Building Space Cards (separating Standard vs Overflow)
   const buildingTabSummaries = useMemo(() => {
     return spaceData.map((b) => {
-      let totalB = 0;
-      let usedB = 0;
-      let totalCoils = 0;
-      let totalInboundWeight = 0;
+      const maxCapacityTons = buildingMaxCapacityTons[b.buildingId] ?? 8000;
+      const metrics = computeBuildingSpaceMetrics(b.rows, maxCapacityTons);
       let totalMeters = 0;
       b.rows.forEach((r) => {
         r.baskets.forEach((bk) => {
-          totalB++;
-          if (bk.status === "occupied" || bk.status === "full") usedB++;
-          totalCoils += bk.coils.length;
-          totalInboundWeight += bk.coils.reduce((sum, c) => sum + (Number(c.weightKg) || 0), 0);
           totalMeters += calculateBasketTotalWidthMeters(bk.coils);
         });
       });
-      const percent = totalB > 0 ? Math.round((usedB / totalB) * 100) : 0;
-      const maxCapacityTons = buildingMaxCapacityTons[b.buildingId] ?? 8000;
-      const usedSpaceTons = Number((totalInboundWeight / 1000).toFixed(3));
-      const remainingSpaceTons = Number((maxCapacityTons - usedSpaceTons).toFixed(3));
-      const spaceUsagePercent = maxCapacityTons > 0 ? Math.round((usedSpaceTons / maxCapacityTons) * 100) : 0;
 
       return {
         buildingId: b.buildingId,
         buildingNameTh: b.buildingNameTh,
-        percent,
-        totalBaskets: totalB,
-        usedBaskets: usedB,
-        totalCoils,
         totalMeters,
-        maxCapacityTons,
-        usedSpaceTons,
-        remainingSpaceTons,
-        spaceUsagePercent,
+        ...metrics,
       };
     });
   }, [spaceData, buildingMaxCapacityTons]);
 
-  // Summary across ALL storage areas combined (H, F, E9, E10, I)
+  // Summary across ALL storage areas combined (H, F, E9, E10, I) including Overflow Totals
   const allStorageAreasSummary = useMemo(() => {
-    const totalMaxCapacityTons = buildingTabSummaries.reduce((sum, b) => sum + b.maxCapacityTons, 0);
-    const totalUsedSpaceTons = Number(
-      buildingTabSummaries.reduce((sum, b) => sum + b.usedSpaceTons, 0).toFixed(3)
-    );
-    const totalRemainingSpaceTons = Number((totalMaxCapacityTons - totalUsedSpaceTons).toFixed(3));
-    const totalBaskets = buildingTabSummaries.reduce((sum, b) => sum + b.totalBaskets, 0);
-    const totalUsedBaskets = buildingTabSummaries.reduce((sum, b) => sum + b.usedBaskets, 0);
-    const totalCoils = buildingTabSummaries.reduce((sum, b) => sum + b.totalCoils, 0);
+    const combined = computeAllBuildingsSpaceSummary(buildingTabSummaries);
     const totalMeters = buildingTabSummaries.reduce((sum, b) => sum + b.totalMeters, 0);
-    const basketPercent = totalBaskets > 0 ? Math.round((totalUsedBaskets / totalBaskets) * 100) : 0;
-    const spacePercent = totalMaxCapacityTons > 0 ? Math.round((totalUsedSpaceTons / totalMaxCapacityTons) * 100) : 0;
-
     return {
-      totalMaxCapacityTons,
-      totalUsedSpaceTons,
-      totalRemainingSpaceTons,
-      totalBaskets,
-      totalUsedBaskets,
-      totalCoils,
+      ...combined,
       totalMeters,
-      basketPercent,
-      spacePercent,
     };
   }, [buildingTabSummaries]);
 
@@ -1016,9 +927,66 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     return spaceData.some((b) => b.rows.some((r) => r.baskets.length > 0));
   }, [spaceData]);
 
-  // Filtered Rows and Baskets
+  // Current Building's Overflow Row & Filtered Overflow Skids (H-OV01, H-OV02...)
+  const currentOverflowRow = useMemo(() => {
+    return currentBuilding.rows.find((r) => isOverflowRowId(r.rowId)) || null;
+  }, [currentBuilding]);
+
+  const currentOverflowSkids = useMemo(() => {
+    return currentOverflowRow?.baskets || [];
+  }, [currentOverflowRow]);
+
+  const nextOverflowSkidId = useMemo(() => {
+    const nextNum = getNextOverflowSkidNumber(currentOverflowSkids.map((s) => s.id));
+    return formatOverflowSkidId(activeBuildingId, nextNum);
+  }, [activeBuildingId, currentOverflowSkids]);
+
+  const filteredOverflowSkids = useMemo(() => {
+    return currentOverflowSkids.filter((skid) => {
+      if (selectedStatus !== "all" && skid.status !== selectedStatus) return false;
+      if (searchQuery.trim()) {
+        const query = searchQuery.trim().toLowerCase();
+        const matchId = skid.id.toLowerCase().includes(query);
+        const matchNo = skid.basketNo.toLowerCase().includes(query);
+        const matchNotes = (skid.notes || "").toLowerCase().includes(query);
+        const matchCoils = skid.coils.some(
+          (c) =>
+            c.batch.toLowerCase().includes(query) ||
+            c.spec.toLowerCase().includes(query) ||
+            c.grade.toLowerCase().includes(query) ||
+            (c.customerOrder || "").toLowerCase().includes(query)
+        );
+        return matchId || matchNo || matchNotes || matchCoils;
+      }
+      return true;
+    });
+  }, [currentOverflowSkids, selectedStatus, searchQuery]);
+
+  const currentOverflowStats = useMemo(() => {
+    const total = currentOverflowSkids.length;
+    const used = currentOverflowSkids.filter(
+      (s) => s.status === "occupied" || s.status === "full" || s.coils.length > 0
+    ).length;
+    const empty = total - used;
+    const totalCoils = currentOverflowSkids.reduce((acc, s) => acc + s.coils.length, 0);
+    const totalKg = currentOverflowSkids.reduce(
+      (acc, s) => acc + s.coils.reduce((sum, c) => sum + (Number(c.weightKg) || 0), 0),
+      0
+    );
+    return {
+      total,
+      used,
+      empty,
+      totalCoils,
+      totalKg,
+      totalTons: Number((totalKg / 1000).toFixed(3)),
+    };
+  }, [currentOverflowSkids]);
+
+  // Filtered Standard Rows and Baskets (OV Overflow Zone is rendered in its own dedicated panel)
   const filteredRows = useMemo(() => {
     return currentBuilding.rows
+      .filter((row) => !isOverflowRowId(row.rowId))
       .filter((row) => selectedRowId === "all" || row.rowId === selectedRowId)
       .map((row) => {
         const filteredBaskets = row.baskets.filter((basket) => {
@@ -1049,6 +1017,111 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
       })
       .filter((row) => row.baskets.length > 0 || (selectedRowId !== "all" && searchQuery === ""));
   }, [currentBuilding, selectedRowId, selectedStatus, searchQuery]);
+
+  // Refresh live spaceData helper after mutating masterLayout
+  const refreshSpaceDataFromMaster = () => {
+    setSpaceData(
+      loadSpaceDataFromInventory(
+        effectiveInbound,
+        effectivePickLists,
+        effectiveOutbound,
+        effectiveSapMasterMap,
+        statusOverrides
+      )
+    );
+  };
+
+  // Handler: Quick-Add 1 Sequential Overflow Skid (e.g. H-OV01)
+  const handleQuickAddOverflowSkid = () => {
+    const added = addOverflowSkidToBuilding(activeBuildingId, { count: 1 });
+    if (added.length > 0) {
+      saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
+      refreshSpaceDataFromMaster();
+      setPendingDeleteOverflowId(null);
+      setIsConfirmClearEmptyOverflow(false);
+      showToast(`เพิ่มแคร่เสริม ${added[0].id} เรียบร้อยแล้ว`, "success");
+    }
+  };
+
+  // Handler: Add Multiple or Custom-Numbered Overflow Skids
+  const handleSubmitOverflowAddBar = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (overflowAddMode === "custom") {
+      const cleanNo = overflowCustomNo.replace(/[^0-9]/g, "").trim();
+      if (!cleanNo) {
+        showToast("กรุณาระบุเลขแคร่เสริม เช่น 01, 05", "warning");
+        return;
+      }
+      const targetId = formatOverflowSkidId(activeBuildingId, cleanNo);
+      const exists = currentOverflowSkids.some(
+        (s) => s.id.toUpperCase() === targetId.toUpperCase()
+      );
+      if (exists) {
+        showToast(`มีแคร่เสริม ${targetId} อยู่ในระบบแล้ว`, "warning");
+        return;
+      }
+      const added = addOverflowSkidToBuilding(activeBuildingId, { skidNo: cleanNo });
+      if (added.length > 0) {
+        saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
+        refreshSpaceDataFromMaster();
+        setOverflowCustomNo("");
+        setIsOverflowAddBarOpen(false);
+        showToast(`เพิ่มแคร่เสริม ${added[0].id} เรียบร้อยแล้ว`, "success");
+      }
+    } else {
+      const count = Math.max(1, Math.min(20, parseInt(overflowAddCount, 10) || 1));
+      const added = addOverflowSkidToBuilding(activeBuildingId, { count });
+      if (added.length > 0) {
+        saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
+        refreshSpaceDataFromMaster();
+        setOverflowAddCount("1");
+        setIsOverflowAddBarOpen(false);
+        const label =
+          added.length === 1
+            ? `เพิ่มแคร่เสริม ${added[0].id} เรียบร้อยแล้ว`
+            : `เพิ่มแคร่เสริม ${added.length} ตัว (${added[0].id} – ${added[added.length - 1].id}) เรียบร้อยแล้ว`;
+        showToast(label, "success");
+      }
+    }
+  };
+
+  // Handler: Confirm Delete Single Empty Overflow Skid
+  const handleConfirmDeleteOverflowSkid = (skidId: string) => {
+    const skid = currentOverflowSkids.find((s) => s.id.toUpperCase() === skidId.toUpperCase());
+    if (skid && skid.coils.length > 0) {
+      showToast(`แคร่เสริม ${skidId} ยังมีสินค้าอยู่ ${skid.coils.length} แถบ กรุณานำออกก่อนลบ`, "warning");
+      setPendingDeleteOverflowId(null);
+      return;
+    }
+    const removed = removeOverflowSkidFromBuilding(activeBuildingId, skidId);
+    if (removed) {
+      saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
+      refreshSpaceDataFromMaster();
+      if (selectedBasket?.id.toUpperCase() === skidId.toUpperCase()) {
+        setIsDetailModalOpen(false);
+        setSelectedBasket(null);
+      }
+      showToast(`เก็บ/ลบแคร่เสริม ${skidId} เรียบร้อยแล้ว`, "success");
+    }
+    setPendingDeleteOverflowId(null);
+  };
+
+  // Handler: Clear All Empty Overflow Skids in Current Building
+  const handleClearEmptyOverflowSkids = () => {
+    const occupiedSet = new Set(
+      currentOverflowSkids.filter((s) => s.coils.length > 0).map((s) => s.id.toUpperCase())
+    );
+    const removedCount = clearEmptyOverflowSkidsFromBuilding(activeBuildingId, occupiedSet);
+    if (removedCount > 0) {
+      saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
+      refreshSpaceDataFromMaster();
+      showToast(
+        `เก็บแคร่เสริมว่างออกจาก ${currentBuilding.buildingNameTh} จำนวน ${removedCount} ตัวเรียบร้อย`,
+        "success"
+      );
+    }
+    setIsConfirmClearEmptyOverflow(false);
+  };
 
   // Handler: Change Basket Status
   const handleUpdateBasketStatus = (basketId: string, newStatus: "available" | "occupied" | "full" | "maintenance") => {
@@ -1289,6 +1362,10 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
           Swal.showValidationMessage("กรุณาระบุรหัสแถว");
           return false;
         }
+        if (isOverflowRowId(rowId)) {
+          Swal.showValidationMessage("รหัส OV สงวนไว้สำหรับโซนแคร่เสริม — กรุณากดปุ่ม '+ เพิ่มแคร่เสริม' ด้านบนแทน");
+          return false;
+        }
         return { rowId, basketCount: isNaN(basketCount) || basketCount <= 0 ? 10 : basketCount };
       }
     });
@@ -1392,7 +1469,11 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     });
 
     if (confirmed) {
-      removeBasketFromRow(activeBuildingId, rowId, basketId);
+      if (isOverflowRowId(rowId)) {
+        removeOverflowSkidFromBuilding(activeBuildingId, basketId);
+      } else {
+        removeBasketFromRow(activeBuildingId, rowId, basketId);
+      }
       saveSlitSpaceConfigToCloud({ masterLayout: getStoredMasterBasketLayout() }).catch(console.error);
       setIsDetailModalOpen(false);
       setSelectedBasket(null);
@@ -1405,7 +1486,12 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
           statusOverrides
         )
       );
-      showToast(`ลบตะกร้า ${basketId} เรียบร้อยแล้ว`, "success");
+      showToast(
+        isOverflowRowId(rowId)
+          ? `เก็บ/ลบแคร่เสริม ${basketId} เรียบร้อยแล้ว`
+          : `ลบตะกร้า ${basketId} เรียบร้อยแล้ว`,
+        "success"
+      );
     }
   };
 
@@ -1719,6 +1805,78 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Overflow (แคร่เสริม) Global Summary Strip */}
+            <div
+              className={`relative z-10 mt-2.5 sm:mt-3 rounded-[4px] px-3 py-2 border flex flex-wrap items-center justify-between gap-2 ${
+                allStorageAreasSummary.totalOverflowSkids > 0 || allStorageAreasSummary.totalOverCapacityTons > 0
+                  ? "bg-amber-500/15 border-amber-400/45 text-amber-100"
+                  : "bg-white/5 border-white/15 text-slate-300"
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-300">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span>สรุปยอดล้น / แคร่เสริมชั่วคราว (Overflow):</span>
+                </span>
+                {allStorageAreasSummary.totalOverflowSkids > 0 ? (
+                  <>
+                    <span className="font-semibold text-white">
+                      เปิดใช้งาน{" "}
+                      <strong className="font-mono text-amber-300">
+                        {allStorageAreasSummary.totalOverflowUsedSkids}/{allStorageAreasSummary.totalOverflowSkids}
+                      </strong>{" "}
+                      แคร่เสริม
+                    </span>
+                    <span className="text-white/35 hidden sm:inline">•</span>
+                    <span className="font-semibold text-white">
+                      ยอดบนแคร่เสริม:{" "}
+                      <strong className="font-mono text-amber-300">
+                        {allStorageAreasSummary.totalOverflowWeightTons.toLocaleString(undefined, {
+                          maximumFractionDigits: 3,
+                        })}{" "}
+                        ตัน
+                      </strong>{" "}
+                      ({allStorageAreasSummary.totalOverflowCoils.toLocaleString()} แถบ)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-slate-300">
+                    ยังไม่มีแคร่เสริมเปิดใช้งาน (สต๊อกจัดเก็บอยู่ในพื้นที่มาตรฐานทั้งหมด)
+                  </span>
+                )}
+                {allStorageAreasSummary.totalOverCapacityTons > 0 && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-rose-600 text-white font-mono font-bold text-[10px]">
+                    เกินความจุถาวร +{allStorageAreasSummary.totalOverCapacityTons.toLocaleString(undefined, { maximumFractionDigits: 3 })} ตัน
+                  </span>
+                )}
+              </div>
+
+              {allStorageAreasSummary.totalOverflowSkids > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {buildingTabSummaries
+                    .filter((b) => b.overflowSkidsTotal > 0)
+                    .map((b) => (
+                      <button
+                        key={b.buildingId}
+                        type="button"
+                        onClick={() => {
+                          setActiveBuildingId(b.buildingId);
+                          setSelectedRowId("all");
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/45 text-[10.5px] font-bold text-amber-200 transition-colors cursor-pointer"
+                        title={`คลิกเพื่อดูแคร่เสริมใน ${b.buildingNameTh}`}
+                      >
+                        <span>{b.buildingNameTh}:</span>
+                        <span className="font-mono">{b.overflowSkidsUsed}/{b.overflowSkidsTotal} แคร่</span>
+                        {b.overflowWeightTons > 0 && (
+                          <span className="font-mono text-white">({b.overflowWeightTons} ตัน)</span>
+                        )}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
 
       {/* Building Tabs Switcher & Building Space Summary Cards */}
@@ -1892,6 +2050,19 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                       {tab.remainingSpaceTons.toLocaleString(undefined, { maximumFractionDigits: 3 })} <span className="text-[9.5px] sm:text-[10px] font-normal">ตัน</span>
                     </span>
                   </div>
+
+                  {/* แคร่เสริมชั่วคราว (Overflow) ต่ออาคาร — แสดงทันทีเมื่อมีแคร่เสริมเปิดใช้งาน */}
+                  {tab.overflowSkidsTotal > 0 && (
+                    <div className="flex items-center justify-between px-1.5 py-0.5 sm:py-1 rounded-[4px] bg-amber-500/15 dark:bg-amber-950/50 border border-amber-400/50 dark:border-amber-700/60">
+                      <span className="text-[10px] sm:text-[11px] font-bold text-amber-800 dark:text-amber-300 truncate">
+                        แคร่เสริม ({tab.overflowSkidsUsed}/{tab.overflowSkidsTotal}):
+                      </span>
+                      <span className="font-mono font-black text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
+                        {tab.overflowWeightTons.toLocaleString(undefined, { maximumFractionDigits: 3 })}{" "}
+                        <span className="text-[9.5px] sm:text-[10px] font-normal">ตัน</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer: Basket Usage & Enhanced Progress Bar */}
@@ -2075,9 +2246,348 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
         </div>
       </div>
 
+      {/* Dedicated Temporary Overflow Skid Zone (แคร่เสริมชั่วคราว OV) */}
+      <div className="bg-amber-50/55 dark:bg-[#19150d]/85 rounded-[6px] p-2.5 sm:p-4 shadow-xs border border-amber-300/80 dark:border-amber-700/60 space-y-2.5 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-200/80 dark:border-amber-800/60">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-[4px] bg-amber-600 text-white font-black text-xs sm:text-sm flex items-center justify-center shadow-xs shrink-0 font-mono">
+              OV
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="text-xs sm:text-base font-extrabold text-amber-950 dark:text-amber-200">
+                  โซนแคร่เสริมชั่วคราว — {currentBuilding.buildingNameTh}
+                </h3>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-amber-500/20 border border-amber-500/40 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                  แคร่เสริม (Overflow)
+                </span>
+              </div>
+              <p className="hidden sm:block text-[11.5px] text-amber-900/75 dark:text-amber-300/75">
+                ใช้รหัสบาร์โค้ดป้ายหน้างานรูปแบบ{" "}
+                <span className="font-mono font-bold">{activeBuildingId}-OV01</span>,{" "}
+                <span className="font-mono font-bold">{activeBuildingId}-OV02</span> ... (แยกจากความจุตะกร้าถาวรของอาคาร)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 ml-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs font-semibold text-amber-950 dark:text-amber-200 bg-white/80 dark:bg-slate-900/70 px-2.5 py-1.5 rounded-[4px] border border-amber-300/80 dark:border-amber-800/70 whitespace-nowrap">
+              <span>
+                แคร่เสริม:{" "}
+                <strong className="font-mono text-amber-700 dark:text-amber-300">
+                  {currentOverflowStats.used}/{currentOverflowStats.total}
+                </strong>{" "}
+                ตัว
+              </span>
+              <span className="text-amber-400">•</span>
+              <span>
+                <strong className="font-mono text-amber-700 dark:text-amber-300">
+                  {currentOverflowStats.totalCoils} แถบ
+                </strong>{" "}
+                ({currentOverflowStats.totalTons.toLocaleString(undefined, { maximumFractionDigits: 3 })} ตัน)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleQuickAddOverflowSkid}
+              className="inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-[4px] border border-amber-600 bg-amber-600 px-3 py-1 !text-[12.5px] font-bold text-white hover:bg-amber-700 hover:border-amber-700 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+              title={`เพิ่มแคร่เสริมถัดไป (${nextOverflowSkidId})`}
+            >
+              <Plus size={14} />
+              <span>เพิ่มแคร่เสริม ({nextOverflowSkidId})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsConfirmClearEmptyOverflow(false);
+                setPendingDeleteOverflowId(null);
+                setIsOverflowAddBarOpen((prev) => !prev);
+              }}
+              className={`inline-flex min-h-[32px] items-center justify-center gap-1 rounded-[4px] border px-2.5 py-1 !text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                isOverflowAddBarOpen
+                  ? "border-amber-700 bg-amber-700 text-white"
+                  : "border-amber-400 bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-950/60"
+              }`}
+            >
+              <span>เพิ่มหลายตัว / กำหนดเลข</span>
+            </button>
+
+            {currentOverflowStats.empty > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOverflowAddBarOpen(false);
+                  setPendingDeleteOverflowId(null);
+                  setIsConfirmClearEmptyOverflow((prev) => !prev);
+                }}
+                className="inline-flex min-h-[32px] items-center justify-center gap-1 rounded-[4px] border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 px-2.5 py-1 !text-[12px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer whitespace-nowrap"
+                title="เก็บแคร่เสริมที่ไม่มีสินค้าออกทั้งหมด"
+              >
+                <Trash2 size={13} />
+                <span>เก็บแคร่ว่าง ({currentOverflowStats.empty})</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Add Multiple / Custom Number Overflow Skid Bar */}
+        {isOverflowAddBarOpen && (
+          <form
+            onSubmit={handleSubmitOverflowAddBar}
+            className="flex flex-wrap items-center gap-2 p-2.5 rounded-[5px] bg-white dark:bg-slate-900/90 border border-amber-300 dark:border-amber-700/70"
+          >
+            <div className="inline-flex rounded-[4px] border border-amber-300 dark:border-amber-800 p-0.5 bg-amber-50/70 dark:bg-slate-950">
+              <button
+                type="button"
+                onClick={() => setOverflowAddMode("batch")}
+                className={`px-2.5 py-1 rounded-[3px] !text-[11.5px] font-bold transition-colors cursor-pointer ${
+                  overflowAddMode === "batch"
+                    ? "bg-amber-600 text-white"
+                    : "text-amber-900 dark:text-amber-300"
+                }`}
+              >
+                เพิ่มต่อเนื่องหลายตัว
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverflowAddMode("custom")}
+                className={`px-2.5 py-1 rounded-[3px] !text-[11.5px] font-bold transition-colors cursor-pointer ${
+                  overflowAddMode === "custom"
+                    ? "bg-amber-600 text-white"
+                    : "text-amber-900 dark:text-amber-300"
+                }`}
+              >
+                ระบุเลขบาร์โค้ดเอง
+              </button>
+            </div>
+
+            {overflowAddMode === "batch" ? (
+              <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200">
+                <span className="font-semibold">จำนวน:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={overflowAddCount}
+                  onChange={(e) => setOverflowAddCount(e.target.value)}
+                  className="h-[30px] w-16 px-2 rounded-[4px] border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-950 font-mono font-bold text-center text-slate-900 dark:text-white"
+                />
+                <span>ตัว (เริ่มจาก <strong className="font-mono text-amber-700 dark:text-amber-300">{nextOverflowSkidId}</strong>)</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200">
+                <span className="font-semibold">เลขแคร่:</span>
+                <span className="font-mono font-bold text-amber-700 dark:text-amber-300">{activeBuildingId}-OV</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  placeholder="01"
+                  value={overflowCustomNo}
+                  onChange={(e) => setOverflowCustomNo(e.target.value.replace(/[^0-9]/g, ""))}
+                  className="h-[30px] w-20 px-2 rounded-[4px] border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-950 font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex h-[30px] items-center gap-1 px-3 rounded-[4px] bg-amber-600 hover:bg-amber-700 text-white !text-[12px] font-bold cursor-pointer transition-colors"
+            >
+              <Check size={13} />
+              <span>บันทึกแคร่เสริม</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsOverflowAddBarOpen(false)}
+              className="inline-flex h-[30px] items-center px-2.5 rounded-[4px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 !text-[12px] font-semibold cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+          </form>
+        )}
+
+        {/* Inline Confirm Bar: Delete Single Empty Overflow Skid */}
+        {pendingDeleteOverflowId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[5px] bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800">
+            <span className="text-xs font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-1.5">
+              <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
+              ยืนยันเก็บ/ลบแคร่เสริมว่าง <strong className="font-mono">{pendingDeleteOverflowId}</strong> ออกจาก {currentBuilding.buildingNameTh}?
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteOverflowId(null)}
+                className="h-[28px] px-2.5 rounded-[4px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 !text-[12px] font-semibold cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmDeleteOverflowSkid(pendingDeleteOverflowId)}
+                className="h-[28px] px-3 rounded-[4px] bg-rose-600 hover:bg-rose-700 text-white !text-[12px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 size={12} />
+                <span>ยืนยันเก็บแคร่เสริม</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Confirm Bar: Clear All Empty Overflow Skids */}
+        {isConfirmClearEmptyOverflow && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[5px] bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800">
+            <span className="text-xs font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-1.5">
+              <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
+              ยืนยันเก็บแคร่เสริมว่างทั้งหมด {currentOverflowStats.empty} ตัวออกจาก {currentBuilding.buildingNameTh}? (แคร่ที่ยังมีสินค้าจะยังคงอยู่)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsConfirmClearEmptyOverflow(false)}
+                className="h-[28px] px-2.5 rounded-[4px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 !text-[12px] font-semibold cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={handleClearEmptyOverflowSkids}
+                className="h-[28px] px-3 rounded-[4px] bg-rose-600 hover:bg-rose-700 text-white !text-[12px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 size={12} />
+                <span>ยืนยันเก็บแคร่ว่างทั้งหมด</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Overflow Skids Grid */}
+        {currentOverflowSkids.length === 0 ? (
+          <div className="px-3 py-2.5 rounded-[4px] bg-white/70 dark:bg-slate-900/50 border border-dashed border-amber-300/90 dark:border-amber-800/70 text-xs text-amber-900/80 dark:text-amber-300/80 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ยังไม่มีแคร่เสริมใน {currentBuilding.buildingNameTh} — กดปุ่ม{" "}
+              <strong className="text-amber-800 dark:text-amber-200">+ เพิ่มแคร่เสริม ({nextOverflowSkidId})</strong>{" "}
+              หรือสแกนบาร์โค้ดป้ายหน้างาน <strong className="font-mono">{activeBuildingId}-OV01</strong> ในหน้า รับเข้า/ย้ายเก็บ เพื่อให้ระบบแสดงอัตโนมัติ
+            </span>
+          </div>
+        ) : filteredOverflowSkids.length === 0 ? (
+          <div className="px-3 py-2 rounded-[4px] bg-white/60 dark:bg-slate-900/40 text-xs text-slate-500 dark:text-slate-400">
+            ไม่พบแคร่เสริมที่ตรงกับตัวกรองปัจจุบัน
+          </div>
+        ) : (
+          <div
+            className={`grid gap-1.5 sm:gap-2 ${
+              isCompactView
+                ? "grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12"
+                : "grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3"
+            }`}
+          >
+            {filteredOverflowSkids.map((skid) => {
+              const badge = getStatusBadge(skid.status, skid.coils);
+              const totalWidthMeters = calculateBasketTotalWidthMeters(skid.coils);
+              const fillPercent = Math.min(Math.round((totalWidthMeters / 2) * 100), 100);
+              const skidKg = skid.coils.reduce((s, c) => s + (Number(c.weightKg) || 0), 0);
+              const isPendingDelete = pendingDeleteOverflowId === skid.id;
+
+              return (
+                <div key={skid.id} className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBasket(skid);
+                      setIsDetailModalOpen(true);
+                    }}
+                    title={`${skid.id} (แคร่เสริม) • ${badge.label} • ${skid.coils.length} แถบ (${skidKg.toLocaleString()} kg)`}
+                    className={`w-full h-full relative rounded-[4px] ${
+                      isCompactView
+                        ? "px-1 pt-1.5 pb-2 sm:px-1.5 sm:pt-2 sm:pb-2.5 text-xs flex flex-col items-center justify-center min-h-[52px] sm:min-h-[60px]"
+                        : "px-2.5 py-2 sm:px-3.5 sm:py-3 text-xs sm:text-sm flex items-center justify-between gap-1.5 sm:gap-2 min-h-[54px] sm:min-h-[62px] text-left"
+                    } transition-colors duration-150 cursor-pointer border overflow-hidden ${
+                      isPendingDelete
+                        ? "bg-rose-50 dark:bg-rose-950/50 border-rose-500 ring-1 ring-rose-500/40"
+                        : skid.coils.length > 0
+                        ? "bg-amber-100/75 dark:bg-amber-950/50 hover:bg-amber-100 border-amber-400 dark:border-amber-600"
+                        : "bg-white/90 dark:bg-slate-900/80 hover:bg-amber-50 border-amber-300/90 dark:border-amber-800/80"
+                    } shadow-2xs hover:shadow-xs`}
+                  >
+                    <div className="absolute left-0 right-0 bottom-0 h-1 sm:h-1.5 bg-amber-200/70 dark:bg-amber-950 overflow-hidden rounded-b-[4px]">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          badge.label === "เต็ม" ? "bg-rose-600 animate-pulse" : "bg-amber-500"
+                        }`}
+                        style={{ width: `${Math.max(fillPercent, skid.coils.length > 0 ? 14 : 0)}%` }}
+                      />
+                    </div>
+
+                    {isCompactView ? (
+                      <div className="relative z-10 flex flex-col items-center justify-center w-full gap-0.5 text-center select-none">
+                        <span className="text-[11px] sm:text-[13px] font-black font-mono text-amber-950 dark:text-amber-200 whitespace-nowrap leading-none tracking-tight">
+                          {skid.id}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 py-0.5 text-[8.5px] sm:text-[9px] rounded-[4px] font-bold border ${badge.bg} whitespace-nowrap leading-none`}
+                        >
+                          <span className={`w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full ${badge.dot}`} />
+                          <span>
+                            {skid.coils.length > 0 ? `${skid.coils.length} แถบ` : "แคร่เสริมว่าง"}
+                          </span>
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="relative z-10 flex flex-col min-w-0">
+                          <span className="text-xs md:text-sm font-black font-mono text-amber-950 dark:text-amber-200 whitespace-nowrap">
+                            {skid.id}
+                          </span>
+                          <span className="text-[10.5px] text-amber-800/80 dark:text-amber-300/80 truncate">
+                            {skid.coils.length > 0
+                              ? `${skid.coils.length} แถบ • ${(skidKg / 1000).toFixed(2)} ตัน`
+                              : "แคร่เสริม (ว่าง)"}
+                          </span>
+                        </div>
+                        <div className="relative z-10 flex items-center gap-1 shrink-0 pr-4">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] sm:text-xs rounded-[4px] font-bold border ${badge.bg}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                            <span className="whitespace-nowrap">{badge.label}</span>
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </button>
+
+                  {skid.coils.length === 0 && (
+                    <button
+                      type="button"
+                      aria-label={`เก็บแคร่เสริม ${skid.id}`}
+                      title={`เก็บ/ลบแคร่เสริมว่าง ${skid.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsOverflowAddBarOpen(false);
+                        setIsConfirmClearEmptyOverflow(false);
+                        setPendingDeleteOverflowId((prev) => (prev === skid.id ? null : skid.id));
+                      }}
+                      className={`absolute top-1 right-1 z-20 w-4 h-4 rounded-[3px] flex items-center justify-center transition-colors cursor-pointer ${
+                        isPendingDelete
+                          ? "bg-rose-600 text-white"
+                          : "text-amber-700/70 dark:text-amber-400/70 hover:text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-900/60 dark:hover:text-rose-300"
+                      }`}
+                    >
+                      <X size={10} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Main Storage Row & Basket Layout Matrix (Master Layout with live stock mapping) */}
       <div className="space-y-3 sm:space-y-5">
-        {filteredRows.length === 0 ? (
+        {filteredRows.length === 0 && filteredOverflowSkids.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 rounded-[6px] p-6 sm:p-12 text-center border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs space-y-2.5">
             <Boxes size={36} className="mx-auto text-slate-300 dark:text-slate-600 sm:w-12 sm:h-12" />
             <h3 className="text-sm sm:text-lg font-bold text-slate-700 dark:text-slate-200">ไม่พบข้อมูลตะกร้าจัดเก็บ</h3>
@@ -2261,7 +2771,9 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2.5 min-w-0 whitespace-nowrap">
                   <span className="text-xs text-slate-300 whitespace-nowrap">
-                    อาคาร {selectedBasket.buildingId} - แถว {selectedBasket.rowId}
+                    {isOverflowRowId(selectedBasket.rowId)
+                      ? `อาคาร ${selectedBasket.buildingId} • แคร่เสริมชั่วคราว (Overflow)`
+                      : `อาคาร ${selectedBasket.buildingId} - แถว ${selectedBasket.rowId}`}
                   </span>
                   <span className="text-xs text-slate-400 whitespace-nowrap hidden md:inline">
                     • อัปเดต: {selectedBasket.lastUpdated || "-"}
@@ -2306,13 +2818,19 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <Layers size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                    <span>รายการแถบเหล็กสลิตที่จัดเก็บในตะกร้านี้ ({selectedBasket.coils.length} แถบ)</span>
+                    <span>
+                      {isOverflowRowId(selectedBasket.rowId)
+                        ? `รายการแถบเหล็กสลิตบนแคร่เสริมนี้ (${selectedBasket.coils.length} แถบ)`
+                        : `รายการแถบเหล็กสลิตที่จัดเก็บในตะกร้านี้ (${selectedBasket.coils.length} แถบ)`}
+                    </span>
                   </h4>
                 </div>
 
                 {selectedBasket.coils.length === 0 ? (
                   <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-[4px] border border-dashed border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-500 dark:text-slate-400 text-xs">
-                    ตะกร้านี้ยังไม่มีรายการฟิล์มสลิตจัดเก็บ
+                    {isOverflowRowId(selectedBasket.rowId)
+                      ? "แคร่เสริมนี้ยังไม่มีรายการฟิล์มสลิตจัดเก็บ"
+                      : "ตะกร้านี้ยังไม่มีรายการฟิล์มสลิตจัดเก็บ"}
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
@@ -2369,10 +2887,14 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                     type="button"
                     onClick={() => handleDeleteEmptyBasket(selectedBasket.id, selectedBasket.rowId)}
                     className={FIORI_BTN_DANGER_GHOST}
-                    title="ลบตะกร้าว่างนี้ออกจากแถว"
+                    title={isOverflowRowId(selectedBasket.rowId) ? "เก็บ/ลบแคร่เสริมว่างนี้" : "ลบตะกร้าว่างนี้ออกจากแถว"}
                   >
                     <Trash2 size={14} />
-                    <span>ลบตะกร้านี้ออกจากแถว</span>
+                    <span>
+                      {isOverflowRowId(selectedBasket.rowId)
+                        ? "เก็บ/ลบแคร่เสริมนี้ออก"
+                        : "ลบตะกร้านี้ออกจากแถว"}
+                    </span>
                   </button>
                 )}
               </div>

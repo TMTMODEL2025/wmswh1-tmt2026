@@ -8,19 +8,21 @@
       "I": 1140,
       "H": 2780
     },
-    "updatedAt": "2026-11-04T12:09:34.260Z",
+    "updatedAt": "2026-12-15T03:45:40.652Z",
     "statusOverrides": {},
     "masterLayout": [
       {
-        "buildingNameEn": "Building H",
-        "subtitleEn": "Primary Slit Film Processing & Storage Hub",
-        "subtitleTh": "ศูนย์จัดเก็บฟิล์มสลิตหลัก และคลังย่อยแปรรูป (Main Slit Film Hub)",
         "buildingId": "H",
+        "buildingNameTh": "อาคาร H",
+        "buildingNameEn": "Building H",
+        "subtitleTh": "ศูนย์จัดเก็บฟิล์มสลิตหลัก และคลังย่อยแปรรูป (Main Slit Film Hub)",
+        "subtitleEn": "Primary Slit Film Processing & Storage Hub",
         "rows": [
           {
+            "rowId": "A",
             "rowNameTh": "แถว A",
             "rowNameEn": "Row A",
-            "rowId": "A",
+            "descriptionTh": "โซนจัดเก็บแถว A อาคาร H",
             "baskets": [
               {
                 "id": "H-A01",
@@ -110,14 +112,13 @@
                 "maxCoils": 3,
                 "buildingId": "H"
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว A อาคาร H"
+            ]
           },
           {
             "rowId": "B",
-            "descriptionTh": "โซนจัดเก็บแถว B อาคาร H",
             "rowNameTh": "แถว B",
             "rowNameEn": "Row B",
+            "descriptionTh": "โซนจัดเก็บแถว B อาคาร H",
             "baskets": [
               {
                 "maxCoils": 3,
@@ -202,9 +203,10 @@
             ]
           },
           {
-            "descriptionTh": "โซนจัดเก็บแถว C อาคาร H",
             "rowId": "C",
             "rowNameTh": "แถว C",
+            "rowNameEn": "Row C",
+            "descriptionTh": "โซนจัดเก็บแถว C อาคาร H",
             "baskets": [
               {
                 "maxCapacityKg": 2500,
@@ -286,12 +288,13 @@
                 "maxCoils": 3,
                 "buildingId": "H"
               }
-            ],
-            "rowNameEn": "Row C"
+            ]
           },
           {
-            "descriptionTh": "โซนจัดเก็บแถว D อาคาร H",
             "rowId": "D",
+            "rowNameTh": "แถว D",
+            "rowNameEn": "Row D",
+            "descriptionTh": "โซนจัดเก็บแถว D อาคาร H",
             "baskets": [
               {
                 "rowId": "D",
@@ -373,18 +376,38 @@
                 "basketNo": "10",
                 "maxCapacityKg": 2500
               }
-            ],
-            "rowNameTh": "แถว D",
-            "rowNameEn": "Row D"
+            ]
+          },
+          {
+            "rowId": "OV",
+            "rowNameTh": "แคร่เสริมชั่วคราว (Overflow)",
+            "rowNameEn": "Overflow Skids (Temporary)",
+            "descriptionTh": "พื้นที่วางแคร่เสริมชั่วคราว อาคาร H (บาร์โค้ด H-OV01 ...)",
+            "baskets": [
+              {
+                "id": "H-OV02",
+                "basketNo": "02",
+                "buildingId": "H",
+                "rowId": "OV",
+                "maxCapacityKg": 2500,
+                "maxCoils": 3
+              }
+            ]
           }
-        ],
-        "buildingNameTh": "อาคาร H"
+        ]
       },
       {
         "buildingId": "F",
+        "buildingNameTh": "อาคาร F",
         "buildingNameEn": "Building F",
+        "subtitleTh": "คลังฟิล์มสลิตเกรดพรีเมียม และงานส่งมอบด่วน (High Grade Warehouse)",
+        "subtitleEn": "Premium Grade & Fast Dispatch Slit Warehouse",
         "rows": [
           {
+            "rowId": "A",
+            "rowNameTh": "แถว A",
+            "rowNameEn": "Row A",
+            "descriptionTh": "โซนจัดเก็บแถว A อาคาร F",
             "baskets": [
               {
                 "rowId": "A",
@@ -762,13 +785,13 @@
                 "maxCapacityKg": 2500,
                 "basketNo": "47"
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว A อาคาร F",
-            "rowId": "A",
-            "rowNameEn": "Row A",
-            "rowNameTh": "แถว A"
+            ]
           },
           {
+            "rowId": "B",
+            "rowNameTh": "แถว B",
+            "rowNameEn": "Row B",
+            "descriptionTh": "โซนจัดเก็บแถว B อาคาร F",
             "baskets": [
               {
                 "rowId": "B",
@@ -1282,17 +1305,13 @@
                 "maxCoils": 3,
                 "maxCapacityKg": 2500
               }
-            ],
-            "rowNameTh": "แถว B",
-            "rowNameEn": "Row B",
-            "rowId": "B",
-            "descriptionTh": "โซนจัดเก็บแถว B อาคาร F"
+            ]
           },
           {
-            "descriptionTh": "โซนจัดเก็บแถว C อาคาร F",
             "rowId": "C",
-            "rowNameEn": "Row C",
             "rowNameTh": "แถว C",
+            "rowNameEn": "Row C",
+            "descriptionTh": "โซนจัดเก็บแถว C อาคาร F",
             "baskets": [
               {
                 "maxCoils": 3,
@@ -1809,8 +1828,10 @@
             ]
           },
           {
-            "rowNameEn": "Row D",
             "rowId": "D",
+            "rowNameTh": "แถว D",
+            "rowNameEn": "Row D",
+            "descriptionTh": "โซนจัดเก็บแถว D อาคาร F",
             "baskets": [
               {
                 "basketNo": "01",
@@ -2196,23 +2217,22 @@
                 "maxCoils": 3,
                 "rowId": "D"
               }
-            ],
-            "rowNameTh": "แถว D",
-            "descriptionTh": "โซนจัดเก็บแถว D อาคาร F"
+            ]
           }
-        ],
-        "subtitleEn": "Premium Grade & Fast Dispatch Slit Warehouse",
-        "subtitleTh": "คลังฟิล์มสลิตเกรดพรีเมียม และงานส่งมอบด่วน (High Grade Warehouse)",
-        "buildingNameTh": "อาคาร F"
+        ]
       },
       {
         "buildingId": "E9",
+        "buildingNameTh": "อาคาร E9",
+        "buildingNameEn": "Building E9",
+        "subtitleTh": "คลังจัดเก็บฟิล์มสลิตเกรดอุตสาหกรรมหนัก (Heavy Industrial Slit Storage)",
+        "subtitleEn": "Heavy Industrial Slit Storage Zone",
         "rows": [
           {
-            "descriptionTh": "โซนจัดเก็บแถว A อาคาร E9",
-            "rowNameEn": "Row A",
             "rowId": "A",
             "rowNameTh": "แถว A",
+            "rowNameEn": "Row A",
+            "descriptionTh": "โซนจัดเก็บแถว A อาคาร E9",
             "baskets": [
               {
                 "maxCoils": 3,
@@ -2393,6 +2413,10 @@
             ]
           },
           {
+            "rowId": "B",
+            "rowNameTh": "แถว B",
+            "rowNameEn": "Row B",
+            "descriptionTh": "โซนจัดเก็บแถว B อาคาร E9",
             "baskets": [
               {
                 "maxCoils": 3,
@@ -2498,13 +2522,13 @@
                 "id": "E9-B13",
                 "basketNo": "13"
               }
-            ],
-            "rowId": "B",
-            "descriptionTh": "โซนจัดเก็บแถว B อาคาร E9",
-            "rowNameEn": "Row B",
-            "rowNameTh": "แถว B"
+            ]
           },
           {
+            "rowId": "C",
+            "rowNameTh": "แถว C",
+            "rowNameEn": "Row C",
+            "descriptionTh": "โซนจัดเก็บแถว C อาคาร E9",
             "baskets": [
               {
                 "basketNo": "01",
@@ -2634,16 +2658,13 @@
                 "buildingId": "E9",
                 "maxCoils": 3
               }
-            ],
-            "rowNameEn": "Row C",
-            "descriptionTh": "โซนจัดเก็บแถว C อาคาร E9",
-            "rowId": "C",
-            "rowNameTh": "แถว C"
+            ]
           },
           {
-            "descriptionTh": "โซนจัดเก็บแถว D อาคาร E9",
+            "rowId": "D",
             "rowNameTh": "แถว D",
             "rowNameEn": "Row D",
+            "descriptionTh": "โซนจัดเก็บแถว D อาคาร E9",
             "baskets": [
               {
                 "maxCoils": 3,
@@ -2725,20 +2746,22 @@
                 "buildingId": "E9",
                 "basketNo": "10"
               }
-            ],
-            "rowId": "D"
+            ]
           }
-        ],
-        "buildingNameTh": "อาคาร E9",
-        "buildingNameEn": "Building E9",
-        "subtitleEn": "Heavy Industrial Slit Storage Zone",
-        "subtitleTh": "คลังจัดเก็บฟิล์มสลิตเกรดอุตสาหกรรมหนัก (Heavy Industrial Slit Storage)"
+        ]
       },
       {
-        "subtitleEn": "Export & Fast Staging Slit Warehouse Zone",
+        "buildingId": "E10",
+        "buildingNameTh": "อาคาร E10",
+        "buildingNameEn": "Building E10",
         "subtitleTh": "โซนจัดเก็บและเตรียมการส่งออกฟิล์มสลิต (Export & Fast Staging Area)",
+        "subtitleEn": "Export & Fast Staging Slit Warehouse Zone",
         "rows": [
           {
+            "rowId": "A",
+            "rowNameTh": "แถว A",
+            "rowNameEn": "Row A",
+            "descriptionTh": "โซนจัดเก็บแถว A อาคาร E10",
             "baskets": [
               {
                 "maxCapacityKg": 2500,
@@ -2980,16 +3003,13 @@
                 "maxCoils": 3,
                 "buildingId": "E10"
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว A อาคาร E10",
-            "rowNameEn": "Row A",
-            "rowId": "A",
-            "rowNameTh": "แถว A"
+            ]
           },
           {
             "rowId": "B",
             "rowNameTh": "แถว B",
             "rowNameEn": "Row B",
+            "descriptionTh": "โซนจัดเก็บแถว B อาคาร E10",
             "baskets": [
               {
                 "id": "E10-B01",
@@ -3071,12 +3091,13 @@
                 "maxCapacityKg": 2500,
                 "maxCoils": 3
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว B อาคาร E10"
+            ]
           },
           {
+            "rowId": "C",
             "rowNameTh": "แถว C",
             "rowNameEn": "Row C",
+            "descriptionTh": "โซนจัดเก็บแถว C อาคาร E10",
             "baskets": [
               {
                 "rowId": "C",
@@ -3158,13 +3179,13 @@
                 "basketNo": "10",
                 "rowId": "C"
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว C อาคาร E10",
-            "rowId": "C"
+            ]
           },
           {
-            "rowNameEn": "Row D",
             "rowId": "D",
+            "rowNameTh": "แถว D",
+            "rowNameEn": "Row D",
+            "descriptionTh": "โซนจัดเก็บแถว D อาคาร E10",
             "baskets": [
               {
                 "id": "E10-D01",
@@ -3246,27 +3267,22 @@
                 "maxCapacityKg": 2500,
                 "basketNo": "10"
               }
-            ],
-            "descriptionTh": "โซนจัดเก็บแถว D อาคาร E10",
-            "rowNameTh": "แถว D"
+            ]
           }
-        ],
-        "buildingNameTh": "อาคาร E10",
-        "buildingNameEn": "Building E10",
-        "buildingId": "E10"
+        ]
       },
       {
-        "buildingNameTh": "อาคาร I",
         "buildingId": "I",
+        "buildingNameTh": "อาคาร I",
+        "buildingNameEn": "Building I",
         "subtitleTh": "โซนจัดเก็บฟิล์มสลิตวัตถุดิบรองรับงานแปรรูป (Raw Material Slit Buffer)",
         "subtitleEn": "Raw Material Slit Buffer & Processing Storage",
-        "buildingNameEn": "Building I",
         "rows": [
           {
-            "rowNameTh": "แถว A",
-            "descriptionTh": "โซนจัดเก็บแถว A อาคาร I",
             "rowId": "A",
+            "rowNameTh": "แถว A",
             "rowNameEn": "Row A",
+            "descriptionTh": "โซนจัดเก็บแถว A อาคาร I",
             "baskets": [
               {
                 "buildingId": "I",
@@ -3351,8 +3367,8 @@
             ]
           },
           {
-            "rowNameTh": "แถว B",
             "rowId": "B",
+            "rowNameTh": "แถว B",
             "rowNameEn": "Row B",
             "descriptionTh": "โซนจัดเก็บแถว B อาคาร I",
             "baskets": [
@@ -3439,6 +3455,10 @@
             ]
           },
           {
+            "rowId": "C",
+            "rowNameTh": "แถว C",
+            "rowNameEn": "Row C",
+            "descriptionTh": "โซนจัดเก็บแถว C อาคาร I",
             "baskets": [
               {
                 "id": "I-C01",
@@ -3520,16 +3540,12 @@
                 "maxCapacityKg": 2500,
                 "maxCoils": 3
               }
-            ],
-            "rowNameEn": "Row C",
-            "descriptionTh": "โซนจัดเก็บแถว C อาคาร I",
-            "rowId": "C",
-            "rowNameTh": "แถว C"
+            ]
           },
           {
-            "rowNameEn": "Row D",
             "rowId": "D",
             "rowNameTh": "แถว D",
+            "rowNameEn": "Row D",
             "descriptionTh": "โซนจัดเก็บแถว D อาคาร I",
             "baskets": [
               {
@@ -4779,6 +4795,21 @@
     "id": "machine_staging_state"
   },
   "inboundRecords": [
+    {
+      "id": "SLIT-INBOUND-1797305098889-FB00093098",
+      "mode": "inbound",
+      "scanTimestamp": "2026-12-15 10:41:55",
+      "batch": "FB00093098",
+      "machine": "SM01",
+      "location": "H2/OV02",
+      "weightKg": 0,
+      "hasSapData": false,
+      "updatedAt": "2026-12-15T03:41:55.286Z",
+      "previousLocation": "H2-OV01",
+      "orderNo": "",
+      "storageLocation": "H2/OV02",
+      "conditionText": "ย้าย Layout จาก H2-OV01 ➔ H2/OV02"
+    },
     {
       "storageLocation": "H/B1",
       "materialNo": "2RMFILM-025-0250",
@@ -53516,11 +53547,13 @@
       "weightKg": 188
     }
   ],
+  "tmtRecheckActiveVehicles": [],
+  "tmtRecheckCompletedReports": [],
   "updatedAtMap": {
-    "inbound": "2026-11-04T11:51:35.300Z",
+    "inbound": "2026-12-15T03:41:55.421Z",
     "outbound": "2026-11-04T11:51:35.300Z",
     "pickLists": "2026-11-04T11:51:35.300Z",
     "sap": "2026-11-04T11:51:35.300Z",
-    "spaceConfig": "2026-11-04T12:09:34.260Z"
+    "spaceConfig": "2026-12-15T03:45:40.652Z"
   }
 }

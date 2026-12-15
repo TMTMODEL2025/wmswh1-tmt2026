@@ -6,8 +6,16 @@ import {
   subscribeToSlitSpaceConfig,
   saveSlitSpaceConfigToCloud,
 } from "../services/slitDataService";
+import {
+  OVERFLOW_ROW_ID,
+  isOverflowRowId,
+  formatOverflowSkidId,
+  getNextOverflowSkidNumber,
+  parseSlitWarehouseLocation,
+} from "../utils/slitOverflowManager";
 
 export type BuildingId = "H" | "F" | "E9" | "E10" | "I";
+export { OVERFLOW_ROW_ID, isOverflowRowId, formatOverflowSkidId, getNextOverflowSkidNumber };
 
 export interface MasterBasketConfig {
   id: string; // e.g. "H-A01"
@@ -176,67 +184,23 @@ export function isValidWarehouseBasketLocation(rawLoc?: string): boolean {
   ) {
     return false;
   }
-  return /^(?:H|F|I|E-?9|E-?10)\b/i.test(loc) || /^(?:H|F|I|E-?9|E-?10)\d*\s*[-/_]?\s*O?[A-Z]/i.test(loc);
+  return (
+    /^(?:H|F|I|E-?9|E-?10)\b/i.test(loc) ||
+    /^(?:H|F|I|E-?9|E-?10)\d*\s*[-/_ ]?\s*(?:OV\s*[-/_]?\s*\d+|O?[A-Z])/i.test(loc)
+  );
 }
 
 /**
- * Parse a raw warehouse location string into buildingId, rowId, basketNo, and basketId
+ * Parse a raw warehouse location string into buildingId, rowId, basketNo, basketId, and isOverflow
  */
 export function parseWarehouseBasketLocation(rawLoc: string): {
   bId: BuildingId;
   rId: string;
   bNo: string;
   basketId: string;
+  isOverflow: boolean;
 } {
-  let loc = String(rawLoc || "").trim().toUpperCase();
-  loc = loc.replace(/^อาคาร\s*/i, "").trim();
-
-  let bId: BuildingId = "H";
-  let rest = loc;
-
-  if (/^E-?10(?![0-9])/i.test(loc) && (loc.length <= 4 || /^E-?10[-/_ A-Z]/i.test(loc))) {
-    bId = "E10";
-    rest = loc.replace(/^E-?10\s*[-/_]?\s*/i, "");
-  } else if (/^E-?9(?![0-9])/i.test(loc) && (loc.length <= 3 || /^E-?9[-/_ A-Z]/i.test(loc))) {
-    bId = "E9";
-    rest = loc.replace(/^E-?9\s*[-/_]?\s*/i, "");
-  } else if (loc.startsWith("F")) {
-    bId = "F";
-    if (/^F\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^F\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^F\s*[-/_]?\s*/i, "");
-    }
-  } else if (loc.startsWith("I")) {
-    bId = "I";
-    if (/^I\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^I\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^I\s*[-/_]?\s*/i, "");
-    }
-  } else if (loc.startsWith("H")) {
-    bId = "H";
-    if (/^H\d+\s*[-/_]\s*[A-Z]/i.test(loc)) {
-      rest = loc.replace(/^H\d+\s*[-/_]\s*/i, "");
-    } else {
-      rest = loc.replace(/^H\s*[-/_]?\s*/i, "");
-    }
-  }
-
-  rest = rest.replace(/^O(?=[A-Z]\d)/i, "").trim();
-
-  const rowMatch = rest.match(/[A-Z]/);
-  const rId = rowMatch ? rowMatch[0] : "A";
-
-  const numMatch = rest.match(/\d+/);
-  const bNo = numMatch ? numMatch[0].padStart(2, "0") : "01";
-
-  return {
-    bId,
-    rId,
-    bNo,
-    basketId: `${bId}-${rId}${bNo}`,
-  };
+  return parseSlitWarehouseLocation(rawLoc);
 }
 
 let warehouseSpaceCloudUnsubscribe: (() => void) | null = null;
@@ -546,11 +510,14 @@ export function ensureBasketInMasterLayout(
     // Row doesn't exist yet, create row
     const numMatch = cleanBasketId.match(/\d+$/);
     const bNo = numMatch ? numMatch[0].padStart(2, "0") : "01";
+    const isOv = isOverflowRowId(cleanRow);
     const newRow: MasterRowConfig = {
       rowId: cleanRow,
-      rowNameTh: `แถว ${cleanRow}`,
-      rowNameEn: `Row ${cleanRow}`,
-      descriptionTh: `โซนจัดเก็บแถว ${cleanRow} อาคาร ${buildingId}`,
+      rowNameTh: isOv ? "แคร่เสริมชั่วคราว (Overflow)" : `แถว ${cleanRow}`,
+      rowNameEn: isOv ? "Overflow Skids (Temporary)" : `Row ${cleanRow}`,
+      descriptionTh: isOv
+        ? `พื้นที่วางแคร่เสริมชั่วคราว อาคาร ${buildingId} (บาร์โค้ด ${buildingId}-OV01 ...)`
+        : `โซนจัดเก็บแถว ${cleanRow} อาคาร ${buildingId}`,
       baskets: [
         {
           id: cleanBasketId,
@@ -590,6 +557,144 @@ export function ensureBasketInMasterLayout(
     return true;
   }
   return false;
+}
+
+/**
+ * Add one or more temporary Overflow Skids (e.g. H-OV01, H-OV02) to a building's dedicated OV zone.
+ */
+export function addOverflowSkidToBuilding(
+  buildingId: BuildingId,
+  options?: { skidNo?: string | number; count?: number; notes?: string }
+): MasterBasketConfig[] {
+  const layout = getStoredMasterBasketLayout();
+  const bIndex = layout.findIndex((b) => b.buildingId === buildingId);
+  if (bIndex === -1) return [];
+
+  let rIndex = layout[bIndex].rows.findIndex((r) => isOverflowRowId(r.rowId));
+  if (rIndex === -1) {
+    layout[bIndex].rows.push({
+      rowId: OVERFLOW_ROW_ID,
+      rowNameTh: "แคร่เสริมชั่วคราว (Overflow)",
+      rowNameEn: "Overflow Skids (Temporary)",
+      descriptionTh: `พื้นที่วางแคร่เสริมชั่วคราว อาคาร ${buildingId} (บาร์โค้ด ${buildingId}-OV01 ...)`,
+      baskets: [],
+    });
+    rIndex = layout[bIndex].rows.length - 1;
+  }
+
+  const row = layout[bIndex].rows[rIndex];
+  const existingSet = new Set(row.baskets.map((bk) => bk.id.toUpperCase()));
+  const added: MasterBasketConfig[] = [];
+
+  if (options?.skidNo !== undefined && String(options.skidNo).trim() !== "") {
+    const skidId = formatOverflowSkidId(buildingId, options.skidNo);
+    if (!existingSet.has(skidId.toUpperCase())) {
+      const bNo = skidId.match(/\d+$/)?.[0] || "01";
+      const skid: MasterBasketConfig = {
+        id: skidId,
+        basketNo: bNo,
+        buildingId,
+        rowId: OVERFLOW_ROW_ID,
+        maxCapacityKg: 2500,
+        maxCoils: 3,
+        ...(options.notes?.trim() ? { notes: options.notes.trim() } : {}),
+      };
+      row.baskets.push(skid);
+      added.push(skid);
+    }
+  } else {
+    const count = Math.max(1, Math.min(20, Math.floor(Number(options?.count) || 1)));
+    let nextNum = getNextOverflowSkidNumber(row.baskets.map((bk) => bk.id));
+    for (let i = 0; i < count; i++) {
+      let skidId = formatOverflowSkidId(buildingId, nextNum);
+      while (existingSet.has(skidId.toUpperCase())) {
+        nextNum += 1;
+        skidId = formatOverflowSkidId(buildingId, nextNum);
+      }
+      const bNo = String(nextNum).padStart(2, "0");
+      const skid: MasterBasketConfig = {
+        id: skidId,
+        basketNo: bNo,
+        buildingId,
+        rowId: OVERFLOW_ROW_ID,
+        maxCapacityKg: 2500,
+        maxCoils: 3,
+        ...(options?.notes?.trim() ? { notes: options.notes.trim() } : {}),
+      };
+      row.baskets.push(skid);
+      existingSet.add(skidId.toUpperCase());
+      added.push(skid);
+      nextNum += 1;
+    }
+  }
+
+  if (added.length > 0) {
+    row.baskets.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    saveStoredMasterBasketLayout(layout);
+  }
+  return added;
+}
+
+/**
+ * Remove a single empty Overflow Skid (e.g. H-OV01) and clean up OV row if empty.
+ */
+export function removeOverflowSkidFromBuilding(
+  buildingId: BuildingId,
+  skidId: string
+): boolean {
+  const layout = getStoredMasterBasketLayout();
+  const bIndex = layout.findIndex((b) => b.buildingId === buildingId);
+  if (bIndex === -1) return false;
+
+  const rIndex = layout[bIndex].rows.findIndex((r) => isOverflowRowId(r.rowId));
+  if (rIndex === -1) return false;
+
+  const target = skidId.trim().toUpperCase();
+  const origLen = layout[bIndex].rows[rIndex].baskets.length;
+  layout[bIndex].rows[rIndex].baskets = layout[bIndex].rows[rIndex].baskets.filter(
+    (bk) => bk.id.toUpperCase() !== target
+  );
+
+  if (layout[bIndex].rows[rIndex].baskets.length === origLen) {
+    return false;
+  }
+
+  if (layout[bIndex].rows[rIndex].baskets.length === 0) {
+    layout[bIndex].rows.splice(rIndex, 1);
+  }
+
+  saveStoredMasterBasketLayout(layout);
+  return true;
+}
+
+/**
+ * Remove all empty Overflow Skids in a building (keeping any skids currently holding coils).
+ */
+export function clearEmptyOverflowSkidsFromBuilding(
+  buildingId: BuildingId,
+  occupiedSkidIds: Set<string>
+): number {
+  const layout = getStoredMasterBasketLayout();
+  const bIndex = layout.findIndex((b) => b.buildingId === buildingId);
+  if (bIndex === -1) return 0;
+
+  const rIndex = layout[bIndex].rows.findIndex((r) => isOverflowRowId(r.rowId));
+  if (rIndex === -1) return 0;
+
+  const origLen = layout[bIndex].rows[rIndex].baskets.length;
+  layout[bIndex].rows[rIndex].baskets = layout[bIndex].rows[rIndex].baskets.filter((bk) =>
+    occupiedSkidIds.has(bk.id.toUpperCase())
+  );
+  const removedCount = origLen - layout[bIndex].rows[rIndex].baskets.length;
+
+  if (removedCount === 0) return 0;
+
+  if (layout[bIndex].rows[rIndex].baskets.length === 0) {
+    layout[bIndex].rows.splice(rIndex, 1);
+  }
+
+  saveStoredMasterBasketLayout(layout);
+  return removedCount;
 }
 
 /**

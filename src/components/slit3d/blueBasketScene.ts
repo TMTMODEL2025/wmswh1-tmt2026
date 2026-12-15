@@ -17,15 +17,19 @@ import {
   E10_CRADLE_LEG_SPAN_X,
   E10_CRADLE_TOTAL_LENGTH_X,
   E10_CRADLE_WIDTH_Z,
+  OVERFLOW_SKID_HEIGHT_Y,
+  OVERFLOW_SKID_LENGTH_Z,
+  OVERFLOW_SKID_WIDTH_X,
   isCradleRackBuilding,
 } from "./blueBasketLayout";
 
 export type BasketCameraPreset = "isometric" | "top" | "front" | "side" | "reset";
 
 export interface BasketSceneFilterState {
-  row: string; // "ALL" or rowId
+  row: string; // "ALL" or rowId or "OV"
   layer: "ALL" | "1" | "2";
   status: "ALL" | "EMPTY" | "OCCUPIED" | "NEAR_FULL_OR_FULL";
+  showOverflow?: boolean;
   selectedBasketCode: string | null;
   selectedLayer: 1 | 2 | null;
   focusedBasketCode: string | null;
@@ -237,6 +241,54 @@ function createSlotFloorLabelTexture(
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "700 22px Inter, system-ui, sans-serif";
   ctx.fillText(widthSummary, 26, 72);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createOverflowSignTexture(
+  basketCode: string,
+  statusHex: string,
+  widthSummary: string
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 112;
+  const ctx = canvas.getContext("2d")!;
+
+  // Dark industrial backing plate with bright amber overflow header
+  ctx.fillStyle = "#1c1917";
+  ctx.fillRect(0, 0, 256, 112);
+
+  // Amber top banner
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(0, 0, 256, 28);
+  ctx.fillStyle = "#1c1917";
+  ctx.font = "900 17px Inter, system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("OVERFLOW · แคร่เสริม", 14, 15);
+
+  // Left capacity status bar
+  ctx.fillStyle = statusHex;
+  ctx.fillRect(0, 28, 12, 84);
+
+  // Bold barcode ID (e.g. H-OV01)
+  ctx.fillStyle = "#fef3c7";
+  ctx.font = "900 40px Inter, system-ui, sans-serif";
+  ctx.fillText(basketCode, 22, 62, 224);
+
+  // Width / coil summary (constrained maxWidth so long numbers never clip)
+  ctx.fillStyle = "#fdba74";
+  ctx.font = "700 17px Inter, system-ui, sans-serif";
+  ctx.fillText(widthSummary, 22, 95, 224);
+
+  // Crisp outer amber border
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 108);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -699,11 +751,15 @@ export class BlueBasketSceneEngine {
   private mergedCradleWoodGeo: THREE.BufferGeometry;
   private mergedCradleStatusGeo: THREE.BufferGeometry;
 
+  // Shared Temporary Overflow Zone (OV) hazard stripe material (uses triangular A-frame cradle geometry)
+  private overflowHazardMat: THREE.MeshStandardMaterial;
+
   private currentLayout: BuildingBasketLayout3D | null = null;
   private currentFilter: BasketSceneFilterState = {
     row: "ALL",
     layer: "ALL",
     status: "ALL",
+    showOverflow: true,
     selectedBasketCode: null,
     selectedLayer: null,
     focusedBasketCode: null,
@@ -1104,6 +1160,16 @@ export class BlueBasketSceneEngine {
       g.dispose();
     }
 
+    // Temporary Roadside Overflow Zone (OV) hazard stripe material
+    this.overflowHazardMat = new THREE.MeshStandardMaterial({
+      map: this.hazardStripeTex,
+      roughness: 0.55,
+      metalness: 0.1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+
     this.scene.add(this.dynamicRoot);
 
     this.bindEvents();
@@ -1309,6 +1375,19 @@ export class BlueBasketSceneEngine {
   public focusBasket(basketCode: string, layer: 1 | 2 = 1): void {
     const slot = this.currentLayout?.slotByCode.get(basketCode.toUpperCase());
     if (!slot) return;
+    if (slot.isOverflow) {
+      const roadSignX =
+        this.currentLayout?.overflowZoneBounds?.roadFacingSignX ?? -1;
+      this.targetOrbitLook.set(slot.worldX, 0.85, slot.worldZ);
+      this.targetCamPos.set(
+        slot.worldX + roadSignX * 5.0,
+        3.15,
+        slot.worldZ + 4.1
+      );
+      this.isAnimatingCamera = true;
+      this.requestRender();
+      return;
+    }
     if (isCradleRackBuilding(slot.buildingId)) {
       this.targetOrbitLook.set(slot.worldX, 0.9, slot.worldZ);
       this.targetCamPos.set(
@@ -1353,7 +1432,11 @@ export class BlueBasketSceneEngine {
   private matchesFilter(slot: BasketSlot3D): boolean {
     const f = this.currentFilter;
     if (f.row !== "ALL") {
-      if (f.row.startsWith("GATE:")) {
+      if (f.row === "OV") {
+        if (!slot.isOverflow) return false;
+      } else if (slot.isOverflow) {
+        return false;
+      } else if (f.row.startsWith("GATE:")) {
         if (slot.gateId !== f.row.slice(5)) return false;
       } else if (f.row.includes(":")) {
         const [gateId, rowId] = f.row.split(":");
@@ -1521,6 +1604,221 @@ export class BlueBasketSceneEngine {
     }
 
     return group;
+  }
+
+  private buildOverflowSkidMeshGroup(
+    layerState: BasketLayerState,
+    dimmed: boolean,
+    isSelected: boolean,
+    isFocused: boolean
+  ): THREE.Group {
+    // Overflow skids use the exact Triangular A-Frame 2.0m Steel Cradle Rack silhouette:
+    // dark gunmetal steel A-frame headboard + twin 2.0m hardwood timber sleepers + front tie-plate,
+    // with slit coils resting upright against the inclined wooden A-frame backrest.
+    return this.buildSteelCradleMeshGroup(
+      layerState,
+      dimmed,
+      isSelected,
+      isFocused
+    );
+  }
+
+  private renderOverflowZone(layout: BuildingBasketLayout3D): void {
+    const f = this.currentFilter;
+    if (f.showOverflow === false) return;
+    if (!layout.overflowSlots || layout.overflowSlots.length === 0) return;
+    const bounds = layout.overflowZoneBounds;
+    if (!bounds) return;
+
+    // 1. Amber-tinted Roadside Overflow Zone floor pad + yellow/black hazard border along road edge
+    const zonePadGeo = new THREE.PlaneGeometry(bounds.widthX, bounds.lengthZ);
+    const zonePadMat = new THREE.MeshStandardMaterial({
+      color: 0x451a03,
+      roughness: 0.86,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.62,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const hazardEdgeGeo = new THREE.PlaneGeometry(bounds.lengthZ, 0.2);
+    const hazardEndGeo = new THREE.PlaneGeometry(bounds.widthX, 0.2);
+    const edgeStripeTex = createHazardStripeTexture();
+    edgeStripeTex.repeat.set(Math.max(2, Math.round(bounds.lengthZ / 1.4)), 1);
+    const edgeStripeMat = new THREE.MeshStandardMaterial({
+      map: edgeStripeTex,
+      roughness: 0.55,
+      metalness: 0.1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.dynamicTextures.push(edgeStripeTex);
+    this.dynamicGeometries.push(zonePadGeo, hazardEdgeGeo, hazardEndGeo);
+    this.dynamicMaterials.push(zonePadMat, edgeStripeMat);
+
+    const zonePad = new THREE.Mesh(zonePadGeo, zonePadMat);
+    zonePad.rotation.x = -Math.PI / 2;
+    zonePad.position.set(bounds.centerX, 0.016, bounds.centerZ);
+    this.dynamicRoot.add(zonePad);
+
+    // Hazard stripe border along the road-facing shoulder + both Z ends (crisp non-stretched repeat)
+    const roadEdgeStripe = new THREE.Mesh(hazardEdgeGeo, edgeStripeMat);
+    roadEdgeStripe.rotation.x = -Math.PI / 2;
+    roadEdgeStripe.rotation.z = Math.PI / 2;
+    roadEdgeStripe.position.set(
+      bounds.centerX + bounds.roadFacingSignX * (bounds.widthX / 2 - 0.1),
+      0.019,
+      bounds.centerZ
+    );
+    this.dynamicRoot.add(roadEdgeStripe);
+
+    for (const zSign of [-1, 1]) {
+      const endStripe = new THREE.Mesh(hazardEndGeo, this.overflowHazardMat);
+      endStripe.rotation.x = -Math.PI / 2;
+      endStripe.position.set(
+        bounds.centerX,
+        0.019,
+        bounds.centerZ + zSign * (bounds.lengthZ / 2 - 0.1)
+      );
+      this.dynamicRoot.add(endStripe);
+    }
+
+    // Crisp floor stencil header at the +Z front end of the roadside overflow zone
+    const headerTex = createFloorStencilTexture(
+      "OVERFLOW · แคร่เสริม (OV)",
+      "#fbbf24",
+      52
+    );
+    this.dynamicTextures.push(headerTex);
+    const headerGeo = new THREE.PlaneGeometry(2.3, 0.52);
+    const headerMat = new THREE.MeshBasicMaterial({
+      map: headerTex,
+      transparent: true,
+    });
+    this.dynamicGeometries.push(headerGeo);
+    this.dynamicMaterials.push(headerMat);
+    const headerMesh = new THREE.Mesh(headerGeo, headerMat);
+    headerMesh.rotation.x = -Math.PI / 2;
+    headerMesh.position.set(
+      bounds.centerX,
+      0.024,
+      bounds.centerZ + bounds.lengthZ / 2 + 0.44
+    );
+    this.dynamicRoot.add(headerMesh);
+
+    // 2. Shared geometries for individual A-frame overflow racks, signs, rectangular focus frames, and raycast hitboxes
+    const signGeo = new THREE.PlaneGeometry(1.12, 0.48);
+    const hitGeo = new THREE.BoxGeometry(
+      OVERFLOW_SKID_WIDTH_X + 0.12,
+      OVERFLOW_SKID_HEIGHT_Y,
+      OVERFLOW_SKID_LENGTH_Z + 0.12
+    );
+    const focusOuterW = OVERFLOW_SKID_WIDTH_X + 0.16;
+    const focusOuterD = OVERFLOW_SKID_LENGTH_Z + 0.18;
+    const focusShape = new THREE.Shape();
+    focusShape.moveTo(-focusOuterW / 2, -focusOuterD / 2);
+    focusShape.lineTo(focusOuterW / 2, -focusOuterD / 2);
+    focusShape.lineTo(focusOuterW / 2, focusOuterD / 2);
+    focusShape.lineTo(-focusOuterW / 2, focusOuterD / 2);
+    focusShape.closePath();
+    const focusHole = new THREE.Path();
+    const inset = 0.11;
+    focusHole.moveTo(-focusOuterW / 2 + inset, -focusOuterD / 2 + inset);
+    focusHole.lineTo(-focusOuterW / 2 + inset, focusOuterD / 2 - inset);
+    focusHole.lineTo(focusOuterW / 2 - inset, focusOuterD / 2 - inset);
+    focusHole.lineTo(focusOuterW / 2 - inset, -focusOuterD / 2 + inset);
+    focusHole.closePath();
+    focusShape.holes.push(focusHole);
+    const focusFrameGeo = new THREE.ShapeGeometry(focusShape);
+    focusFrameGeo.rotateX(-Math.PI / 2);
+
+    const invisibleHitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.dynamicGeometries.push(signGeo, hitGeo, focusFrameGeo);
+    this.dynamicMaterials.push(invisibleHitMat);
+
+    // 3. Render every Roadside A-Frame Overflow Rack sequentially along Z
+    for (const slot of layout.overflowSlots) {
+      const matched = this.matchesFilter(slot);
+      const isSelected = f.selectedBasketCode === slot.basketCode;
+      const isFocused = f.focusedBasketCode === slot.basketCode;
+      const dimmed = !matched && !isSelected && !isFocused;
+
+      if (isFocused || isSelected) {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: isFocused ? 0xc084fc : 0xf59e0b,
+          side: THREE.DoubleSide,
+        });
+        this.dynamicMaterials.push(ringMat);
+        const frame = new THREE.Mesh(focusFrameGeo, ringMat);
+        frame.position.set(slot.worldX, 0.032, slot.worldZ);
+        this.dynamicRoot.add(frame);
+      }
+
+      // Ground-level single-tier Triangular A-Frame Steel Cradle Rack + coils
+      // Head (A-frame backrest) points toward baskets; open twin-leg tip points toward road
+      if (f.layer !== "2") {
+        const skidGroup = this.buildOverflowSkidMeshGroup(
+          slot.layer1,
+          dimmed,
+          isSelected,
+          isFocused
+        );
+        skidGroup.position.set(slot.worldX, 0.018, slot.worldZ);
+        skidGroup.rotation.y = slot.rotationY ?? Math.PI;
+        this.dynamicRoot.add(skidGroup);
+      }
+
+      // Road-facing tilted barcode nameplate (e.g. H-OV01) positioned cleanly at the open tip (ปลายแคร่)
+      const statusCss =
+        slot.layer1.status === "EMPTY"
+          ? "#22c55e"
+          : slot.layer1.status === "PARTIAL"
+          ? "#38bdf8"
+          : slot.layer1.status === "NEAR_FULL"
+          ? "#f59e0b"
+          : "#f43f5e";
+      const summaryTxt = slot.hasAnyCoil
+        ? `${Math.round(slot.layer1.usedWidthMm)}/2000mm · ${slot.totalCoils}ม้วน`
+        : "แคร่ว่าง · 2000mm";
+      const signTex = createOverflowSignTexture(
+        slot.basketCode,
+        statusCss,
+        summaryTxt
+      );
+      this.dynamicTextures.push(signTex);
+      const signMat = new THREE.MeshBasicMaterial({
+        map: signTex,
+        transparent: true,
+        opacity: dimmed ? 0.35 : 0.98,
+        side: THREE.DoubleSide,
+      });
+      this.dynamicMaterials.push(signMat);
+
+      const signMesh = new THREE.Mesh(signGeo, signMat);
+      signMesh.position.set(
+        slot.worldX + bounds.roadFacingSignX * (OVERFLOW_SKID_WIDTH_X / 2 + 0.24),
+        0.26,
+        slot.worldZ
+      );
+      // Face directly toward the road and tilt upward so it's readable from high isometric angles
+      signMesh.rotation.order = "YXZ";
+      signMesh.rotation.y = bounds.roadFacingSignX < 0 ? -Math.PI / 2 : Math.PI / 2;
+      signMesh.rotation.x = -0.45;
+      this.dynamicRoot.add(signMesh);
+
+      // Raycast hitbox for hover tooltip, click-to-inspect, and guided inbound pick
+      const hitMesh = new THREE.Mesh(hitGeo, invisibleHitMat);
+      hitMesh.position.set(slot.worldX, OVERFLOW_SKID_HEIGHT_Y / 2, slot.worldZ);
+      hitMesh.userData = { slot, layer: 1 as const };
+      this.dynamicRoot.add(hitMesh);
+      this.hitMeshes.push(hitMesh);
+    }
   }
 
   private buildSlittingMachineGroup(): THREE.Group {
@@ -2011,6 +2309,9 @@ export class BlueBasketSceneEngine {
       this.hitMeshes.push(hitMesh);
     }
 
+    // 6. Optional Roadside Overflow Skids (E10-OVxx along central road shoulder)
+    this.renderOverflowZone(layout);
+
     const maxSpan = Math.max(slabWidth, slabDepth);
     this.controls.maxDistance = Math.max(55, maxSpan * 2.1);
   }
@@ -2304,6 +2605,9 @@ export class BlueBasketSceneEngine {
       // Row Header Badges on BOTH sides along the central road edges
       const rightPortalEdgeX = roadCenterX + halfRoadW + apronWidth;
       const leftPortalEdgeX = roadCenterX - halfRoadW - apronWidth;
+      const hasVisibleOverflow =
+        this.currentFilter.showOverflow !== false &&
+        layout.overflowSlots.length > 0;
       for (const rp of layout.rowPositions) {
         const rTex = createRowBadgeTexture(rp.rowId);
         this.dynamicTextures.push(rTex);
@@ -2311,11 +2615,17 @@ export class BlueBasketSceneEngine {
         this.dynamicMaterials.push(rMat);
         const badge = new THREE.Mesh(rowBadgeGeo, rMat);
         badge.rotation.x = -Math.PI / 2;
-        const badgeX =
-          rp.side === "primary"
-            ? rightPortalEdgeX + 1.55
-            : leftPortalEdgeX - 1.55;
-        badge.position.set(badgeX, 0.025, rp.worldZ);
+        if (rp.side === "primary" && hasVisibleOverflow) {
+          // Sit cleanly in the 0.90m aisle between A-frame overflow zone pad (right edge 6.76) and slot 01 (left edge 7.66)
+          badge.scale.set(0.42, 0.58, 1);
+          badge.position.set(rightPortalEdgeX + 3.66, 0.025, rp.worldZ);
+        } else {
+          const badgeX =
+            rp.side === "primary"
+              ? rightPortalEdgeX + 2.05
+              : leftPortalEdgeX - 2.05;
+          badge.position.set(badgeX, 0.025, rp.worldZ);
+        }
         this.dynamicRoot.add(badge);
       }
     } else {
@@ -2399,6 +2709,9 @@ export class BlueBasketSceneEngine {
       this.dynamicRoot.add(roadLabelMesh);
 
       // Row Header Badges (ROW A, ROW B, ROW C, ROW D...) right along the -X road-facing edge
+      const hasVisibleOverflowSingle =
+        this.currentFilter.showOverflow !== false &&
+        layout.overflowSlots.length > 0;
       for (const rp of layout.rowPositions) {
         const rTex = createRowBadgeTexture(rp.rowId);
         this.dynamicTextures.push(rTex);
@@ -2406,7 +2719,12 @@ export class BlueBasketSceneEngine {
         this.dynamicMaterials.push(rMat);
         const badge = new THREE.Mesh(rowBadgeGeo, rMat);
         badge.rotation.x = -Math.PI / 2;
-        badge.position.set(roadEdgeX + 1.55, 0.025, rp.worldZ);
+        if (hasVisibleOverflowSingle) {
+          badge.scale.set(0.42, 0.58, 1);
+          badge.position.set(roadEdgeX + 3.66, 0.025, rp.worldZ);
+        } else {
+          badge.position.set(roadEdgeX + 1.55, 0.025, rp.worldZ);
+        }
         this.dynamicRoot.add(badge);
       }
     }
@@ -2579,6 +2897,9 @@ export class BlueBasketSceneEngine {
       }
     }
 
+    // 6. Render Roadside Temporary Overflow Skids (H-OV01..H-OVnn, E9-OVxx, F-OVxx)
+    this.renderOverflowZone(layout);
+
     // Clamp OrbitControls distance nicely to building footprint
     const maxSpan = Math.max(slabWidth, slabDepth);
     this.controls.maxDistance = Math.max(55, maxSpan * 2.1);
@@ -2701,6 +3022,8 @@ export class BlueBasketSceneEngine {
     this.mergedCradleSteelGeo.dispose();
     this.mergedCradleWoodGeo.dispose();
     this.mergedCradleStatusGeo.dispose();
+
+    this.overflowHazardMat.dispose();
 
     this.renderer.dispose();
     if (dom.parentElement === this.container) {

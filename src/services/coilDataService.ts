@@ -29,6 +29,11 @@ import {
   writeFullStockChunksToFirestore,
 } from "./warehouseChunkStore";
 
+import {
+  DEFAULT_COIL_MACHINES,
+  sanitizeCoilMachineList,
+} from "../utils/coilMachineManager";
+
 // ============================================================================
 // Dedicated Firestore Collections for Steel Coil Management (tmt-wms-coil)
 // ============================================================================
@@ -39,6 +44,11 @@ export const COIL_TX_BUCKETS_COLLECTION = "coil_tx_buckets";
 export const COIL_STAGING_COLLECTION = "coil_staging";
 export const COIL_LAYOUTS_COLLECTION = "coil_layouts";
 export const COIL_SAP_CHUNKS_COLLECTION = "coil_sap_chunks";
+
+export const COIL_MACHINES_DOC_ID = "coil_machines_config";
+const COIL_MACHINES_BAY_CODE = "COIL_MACHINES_CONFIG";
+const COIL_MACHINES_CACHE_KEY = "tmt_wms_coil_machines_v1";
+const COIL_MACHINES_MEMORY_KEY = `${COIL_LAYOUTS_COLLECTION}/${COIL_MACHINES_DOC_ID}`;
 
 const COIL_STOCK_CHUNK_PREFIX = "coil_stk";
 const COIL_TX_BUCKET_PREFIX = "coil_tx";
@@ -1508,7 +1518,13 @@ export function subscribeToCoilLayouts(
         const snapshot = await getDocs(colRef);
         if (isDisposed) return;
         const list: CoilLayoutZone[] = [];
-        snapshot.forEach((d) => list.push(d.data() as CoilLayoutZone));
+        snapshot.forEach((d) => {
+          const data = d.data() as CoilLayoutZone & { bayCode?: string };
+          if (d.id === COIL_MACHINES_DOC_ID || data.bayCode === COIL_MACHINES_BAY_CODE) {
+            return;
+          }
+          list.push(data);
+        });
         setCoilCache(COIL_LAYOUTS_COLLECTION, list);
         emitOrSeed(list);
       } catch (error) {
@@ -1526,7 +1542,11 @@ export function subscribeToCoilLayouts(
 
   const warmLayouts = getAnyCoilCache<CoilLayoutZone[]>(COIL_LAYOUTS_COLLECTION);
   if (warmLayouts) {
-    emitOrSeed(warmLayouts);
+    emitOrSeed(
+      warmLayouts.filter(
+        (z) => z.id !== COIL_MACHINES_DOC_ID && z.bayCode !== COIL_MACHINES_BAY_CODE
+      )
+    );
   }
 
   const unsub = registerCoilFirestoreListener(
@@ -1536,7 +1556,13 @@ export function subscribeToCoilLayouts(
       (snapshot) => {
         if (isDisposed) return;
         const list: CoilLayoutZone[] = [];
-        snapshot.forEach((d) => list.push(d.data() as CoilLayoutZone));
+        snapshot.forEach((d) => {
+          const data = d.data() as CoilLayoutZone & { bayCode?: string };
+          if (d.id === COIL_MACHINES_DOC_ID || data.bayCode === COIL_MACHINES_BAY_CODE) {
+            return;
+          }
+          list.push(data);
+        });
         setCoilCache(COIL_LAYOUTS_COLLECTION, list);
         emitOrSeed(list);
       },
@@ -1553,6 +1579,179 @@ export function subscribeToCoilLayouts(
     isDisposed = true;
     unsub();
   };
+}
+
+// ============================================================================
+// Dynamic Coil Machine List Sync (stored in coil_layouts/coil_machines_config)
+// ============================================================================
+const coilMachinesLocalSubscribers = new Set<(machines: string[]) => void>();
+
+function readLocalCoilMachines(): string[] | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.localStorage.getItem(COIL_MACHINES_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    return sanitizeCoilMachineList(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalCoilMachines(machines: string[], notifySubscribers = true): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(COIL_MACHINES_CACHE_KEY, JSON.stringify(machines));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  setCoilCache(COIL_MACHINES_MEMORY_KEY, machines);
+  if (notifySubscribers) {
+    coilMachinesLocalSubscribers.forEach((cb) => {
+      try {
+        cb(machines);
+      } catch {
+        // Ignore subscriber errors
+      }
+    });
+  }
+}
+
+export function subscribeToCoilMachines(
+  onData: (machines: string[]) => void,
+  onError?: (error: unknown) => void,
+  options?: { forceRefresh?: boolean }
+): () => void {
+  let isDisposed = false;
+  const docRef = doc(dbCoil, COIL_LAYOUTS_COLLECTION, COIL_MACHINES_DOC_ID);
+
+  const subscriber = (machines: string[]) => {
+    if (!isDisposed) {
+      onData(machines);
+    }
+  };
+  coilMachinesLocalSubscribers.add(subscriber);
+
+  const warmMem = getAnyCoilCache<string[]>(COIL_MACHINES_MEMORY_KEY);
+  const warmLocal = readLocalCoilMachines();
+  const initialList = warmMem && warmMem.length > 0
+    ? sanitizeCoilMachineList(warmMem)
+    : warmLocal && warmLocal.length > 0
+    ? warmLocal
+    : [...DEFAULT_COIL_MACHINES];
+  onData(initialList);
+
+  const applyDocData = (raw: unknown) => {
+    if (isDisposed) return;
+    const payload = raw as { machines?: unknown } | undefined;
+    if (payload && Array.isArray(payload.machines) && payload.machines.length > 0) {
+      const cleaned = sanitizeCoilMachineList(payload.machines);
+      writeLocalCoilMachines(cleaned, false);
+      onData(cleaned);
+    }
+  };
+
+  if (!coilCloudRealtimeEnabled) {
+    const freshMem = !options?.forceRefresh
+      ? getFreshCoilCache<string[]>(COIL_MACHINES_MEMORY_KEY)
+      : null;
+    if (freshMem && freshMem.length > 0) {
+      return () => {
+        isDisposed = true;
+        coilMachinesLocalSubscribers.delete(subscriber);
+      };
+    }
+
+    void (async () => {
+      if (!options?.forceRefresh) {
+        const idbFresh = await readFreshIdbCache<string[]>(
+          `${COIL_IDB_PREFIX}${COIL_MACHINES_MEMORY_KEY}`,
+          COIL_STATIC_CACHE_TTL_MS
+        );
+        if (isDisposed) return;
+        if (idbFresh && idbFresh.length > 0) {
+          const cleaned = sanitizeCoilMachineList(idbFresh);
+          coilMemoryCache.set(COIL_MACHINES_MEMORY_KEY, {
+            data: cleaned,
+            fetchedAt: Date.now(),
+          });
+          onData(cleaned);
+          return;
+        }
+      }
+
+      try {
+        const snap = await getDoc(docRef);
+        if (isDisposed) return;
+        if (snap.exists()) {
+          applyDocData(snap.data());
+        } else {
+          setCoilCache(COIL_MACHINES_MEMORY_KEY, initialList);
+        }
+      } catch (error) {
+        if (isDisposed) return;
+        onError?.(error);
+        handleFirestoreError(error, OperationType.GET, COIL_MACHINES_MEMORY_KEY);
+      }
+    })();
+
+    return () => {
+      isDisposed = true;
+      coilMachinesLocalSubscribers.delete(subscriber);
+    };
+  }
+
+  const unsub = registerCoilFirestoreListener(
+    COIL_MACHINES_MEMORY_KEY,
+    onSnapshot(
+      docRef,
+      (snap) => {
+        if (isDisposed) return;
+        if (snap.exists()) {
+          applyDocData(snap.data());
+        }
+      },
+      (error) => {
+        if (isDisposed) return;
+        onError?.(error);
+        handleFirestoreError(error, OperationType.GET, COIL_MACHINES_MEMORY_KEY);
+      }
+    )
+  );
+
+  return () => {
+    isDisposed = true;
+    coilMachinesLocalSubscribers.delete(subscriber);
+    unsub();
+  };
+}
+
+export async function saveCoilMachinesToCloud(machines: string[]): Promise<string[]> {
+  const finalList = sanitizeCoilMachineList(machines);
+  writeLocalCoilMachines(finalList, true);
+
+  const docRef = doc(dbCoil, COIL_LAYOUTS_COLLECTION, COIL_MACHINES_DOC_ID);
+  await runCoilFirestoreWriteWithGuard(
+    () =>
+      setDoc(
+        docRef,
+        {
+          id: COIL_MACHINES_DOC_ID,
+          bayCode: COIL_MACHINES_BAY_CODE,
+          machines: finalList,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ),
+    OperationType.WRITE,
+    COIL_MACHINES_MEMORY_KEY
+  );
+
+  // Re-warm cache after runCoilFirestoreWriteWithGuard invalidation
+  setCoilCache(COIL_MACHINES_MEMORY_KEY, finalList);
+  return finalList;
 }
 
 // ============================================================================

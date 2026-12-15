@@ -30,7 +30,14 @@ import type { SapMasterItem, SlitBarcodeRecord } from "../SlitFilmManagement";
 import {
   deleteRecordFromCloud,
   saveInboundRecordToCloud,
+  subscribeToSlitSpaceConfig,
 } from "../../services/slitDataService";
+import {
+  MASTER_BASKET_LAYOUT_UPDATED_EVENT,
+  MasterBuildingLayout,
+  getStoredMasterBasketLayout,
+  isOverflowRowId,
+} from "../../data/masterBasketStorage";
 import {
   BLUE_BASKET_BUILDINGS,
   BLUE_BASKET_BUILDING_META,
@@ -52,6 +59,7 @@ import {
   isCradleRackBuilding,
   isDualRoadBuilding,
   loadCachedBlueBasketConfig,
+  mapMasterBuildingTo3D,
   parseBasketLocation,
   parseWidthMm,
   saveBlueBasketConfigToCloud,
@@ -228,6 +236,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "EMPTY" | "OCCUPIED" | "NEAR_FULL_OR_FULL"
   >("ALL");
+  const [showOverflow, setShowOverflow] = useState<boolean>(true);
+  const [masterLayout, setMasterLayout] = useState<MasterBuildingLayout[]>(() =>
+    getStoredMasterBasketLayout()
+  );
   const [activeCameraPreset, setActiveCameraPreset] =
     useState<BasketCameraPreset>("isometric");
   const [dockVisible, setDockVisible] = useState<boolean>(false);
@@ -310,6 +322,26 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     return unsub;
   }, []);
 
+  // Sync registered Overflow Skids (OV row) from SpaceManagementView (local event + Firestore cloud config)
+  useEffect(() => {
+    const handleLocalUpdate = () => {
+      setMasterLayout(getStoredMasterBasketLayout());
+    };
+    window.addEventListener(MASTER_BASKET_LAYOUT_UPDATED_EVENT, handleLocalUpdate);
+    const unsubCloud = subscribeToSlitSpaceConfig((cloudData) => {
+      if (cloudData?.masterLayout && Array.isArray(cloudData.masterLayout)) {
+        setMasterLayout(cloudData.masterLayout as MasterBuildingLayout[]);
+      }
+    });
+    return () => {
+      window.removeEventListener(
+        MASTER_BASKET_LAYOUT_UPDATED_EVENT,
+        handleLocalUpdate
+      );
+      unsubCloud();
+    };
+  }, []);
+
   // Auto-dismiss toast
   useEffect(() => {
     if (!toastMessage) return;
@@ -363,6 +395,29 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     return Array.from(latestByBatch.values());
   }, [inboundList, outboundList]);
 
+  // Extract registered Overflow Skid IDs (OV row) per 3D building (H -> H2, E9 -> E9, F -> F, E10 -> E10)
+  const registeredOverflowByBuilding = useMemo(() => {
+    const map: Record<BlueBasketBuildingId, string[]> = {
+      E9: [],
+      H2: [],
+      F: [],
+      E10: [],
+    };
+    for (const b of masterLayout) {
+      const target3D = mapMasterBuildingTo3D(b.buildingId);
+      if (!target3D) continue;
+      for (const row of b.rows || []) {
+        if (!isOverflowRowId(row.rowId)) continue;
+        for (const bk of row.baskets || []) {
+          if (bk?.id) {
+            map[target3D].push(bk.id);
+          }
+        }
+      }
+    }
+    return map;
+  }, [masterLayout]);
+
   // Build layouts for all buildings (E9, H2, F, E10) so building badges & cross-building search are instant
   const allBuildingLayouts = useMemo(() => {
     return {
@@ -370,28 +425,37 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
         "E9",
         warehouseConfig,
         activeStockRecords,
-        sapMasterMap
+        sapMasterMap,
+        registeredOverflowByBuilding.E9
       ),
       H2: buildBuildingBasketLayout3D(
         "H2",
         warehouseConfig,
         activeStockRecords,
-        sapMasterMap
+        sapMasterMap,
+        registeredOverflowByBuilding.H2
       ),
       F: buildBuildingBasketLayout3D(
         "F",
         warehouseConfig,
         activeStockRecords,
-        sapMasterMap
+        sapMasterMap,
+        registeredOverflowByBuilding.F
       ),
       E10: buildBuildingBasketLayout3D(
         "E10",
         warehouseConfig,
         activeStockRecords,
-        sapMasterMap
+        sapMasterMap,
+        registeredOverflowByBuilding.E10
       ),
     };
-  }, [warehouseConfig, activeStockRecords, sapMasterMap]);
+  }, [
+    warehouseConfig,
+    activeStockRecords,
+    sapMasterMap,
+    registeredOverflowByBuilding,
+  ]);
 
   const currentLayout = allBuildingLayouts[selectedBuilding];
   const isCurrentCradle = isCradleRackBuilding(selectedBuilding);
@@ -466,12 +530,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     [inboundTargetSlot, effectiveInboundWidthMm]
   );
 
-  // Auto-reset inboundLayer back to Layer 1 whenever target blue basket has an empty Layer 1
+  // Auto-reset inboundLayer back to Layer 1 whenever target blue basket has an empty Layer 1 or is an overflow skid
   useEffect(() => {
     if (
       inboundTargetSlot &&
-      !isCradleRackBuilding(inboundTargetSlot.buildingId) &&
-      inboundTargetSlot.layer1.coils.length === 0 &&
+      (inboundTargetSlot.isOverflow ||
+        (!isCradleRackBuilding(inboundTargetSlot.buildingId) &&
+          inboundTargetSlot.layer1.coils.length === 0)) &&
       inboundLayer === 2
     ) {
       setInboundLayer(1);
@@ -494,13 +559,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       setFocusedBasketCode(slot.basketCode);
       setConfirmDeleteRecordId(null);
 
-      // If 4-step inbound drawer is open, clicking a 3D basket/cradle fills Step 3 automatically!
+      // If 4-step inbound drawer is open, clicking a 3D basket/cradle/overflow skid fills Step 3 automatically!
       if (showInboundDrawerRef.current) {
         setInboundBuilding(slot.buildingId);
         setInboundBasketInput(slot.basketCode);
         const isL1Empty = slot.layer1.coils.length === 0;
         let nextLayer: 1 | 2 = 1;
-        if (isCradleRackBuilding(slot.buildingId) || isL1Empty) {
+        if (slot.isOverflow || isCradleRackBuilding(slot.buildingId) || isL1Empty) {
           nextLayer = 1;
         } else if (layer) {
           nextLayer = layer;
@@ -556,6 +621,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       row: rowFilter,
       layer: layerFilter,
       status: statusFilter,
+      showOverflow,
       selectedBasketCode,
       selectedLayer,
       focusedBasketCode,
@@ -565,6 +631,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
         inboundBuilding === selectedBuilding &&
         inboundLayer === 2 &&
         inboundTargetSlot &&
+        !inboundTargetSlot.isOverflow &&
         inboundTargetSlot.layer1.coils.length > 0 &&
         resolvedInboundBasketCode
           ? resolvedInboundBasketCode
@@ -578,6 +645,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     rowFilter,
     layerFilter,
     statusFilter,
+    showOverflow,
     selectedBasketCode,
     selectedLayer,
     focusedBasketCode,
@@ -591,6 +659,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
   // Reset row/layer filter when switching building
   useEffect(() => {
     if (rowFilter !== "ALL") {
+      const validOv =
+        rowFilter === "OV" && currentLayout.overflowSlots.length > 0;
       const validDual =
         Boolean(currentLayout.dualRoadLayout) &&
         (rowFilter === `GATE:${currentLayout.dualRoadLayout?.primaryGateId}` ||
@@ -601,7 +671,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       const validSingle =
         !currentLayout.dualRoadLayout &&
         currentLayout.config.rows.some((r) => r.rowId === rowFilter);
-      if (!validDual && !validSingle) {
+      if (!validOv && !validDual && !validSingle) {
         setRowFilter("ALL");
       }
     }
@@ -641,12 +711,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       return;
     }
 
-    // 1. Check direct basket code match (e.g. E9-A01 or E9-A01-L2)
+    // 1. Check direct basket or overflow skid code match (e.g. E9-A01, H-OV01, H3-OV01)
     const parsedBasket = parseBasketLocation(q);
     if (parsedBasket) {
       const bLayout = allBuildingLayouts[parsedBasket.buildingId];
       const slot = bLayout.slotByCode.get(parsedBasket.basketCode);
       if (slot) {
+        if (slot.isOverflow) {
+          setShowOverflow(true);
+        }
         setSelectedBuilding(parsedBasket.buildingId);
         setRowFilter("ALL");
         setLayerFilter("ALL");
@@ -657,7 +730,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
         setSearchFeedback({
           type: "found",
           message: isThai
-            ? `พบ${isCradleRackBuilding(parsedBasket.buildingId) ? "แคร่เหล็ก" : "ตะกร้า"} ${slot.basketCode} (อาคาร ${parsedBasket.buildingId} · ${slot.totalCoils} ม้วน)`
+            ? `พบ${
+                slot.isOverflow
+                  ? "แคร่เสริมขอบถนน"
+                  : isCradleRackBuilding(parsedBasket.buildingId)
+                  ? "แคร่เหล็ก"
+                  : "ตะกร้า"
+              } ${slot.basketCode} (อาคาร ${parsedBasket.buildingId} · ${slot.totalCoils} ม้วน)`
             : `Found ${slot.basketCode} (${slot.totalCoils} coils)`,
         });
         window.setTimeout(() => {
@@ -667,15 +746,19 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       }
     }
 
-    // 2. Search across all buildings for Batch No.
+    // 2. Search across all buildings (permanent slots + roadside overflow skids) for Batch No.
     for (const bId of BLUE_BASKET_BUILDINGS) {
       const bLayout = allBuildingLayouts[bId];
-      for (const slot of bLayout.slots) {
+      const searchableSlots = [...bLayout.slots, ...bLayout.overflowSlots];
+      for (const slot of searchableSlots) {
         const hitL1 = slot.layer1.coils.find((c) => c.batch.includes(q));
         const hitL2 = slot.layer2.coils.find((c) => c.batch.includes(q));
         const matchedCoil = hitL2 || hitL1;
         const matchedLayer: 1 | 2 = hitL2 ? 2 : 1;
         if (matchedCoil) {
+          if (slot.isOverflow) {
+            setShowOverflow(true);
+          }
           setSelectedBuilding(bId);
           setRowFilter("ALL");
           setLayerFilter("ALL");
@@ -686,10 +769,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           setSearchFeedback({
             type: "found",
             message: isThai
-              ? isCradleRackBuilding(bId)
+              ? slot.isOverflow
+                ? `พบ Batch ${matchedCoil.batch} ที่แคร่เสริมขอบถนน ${slot.basketCode} อาคาร ${bId} (${matchedCoil.widthMm} มม.)`
+                : isCradleRackBuilding(bId)
                 ? `พบ Batch ${matchedCoil.batch} ที่แคร่ ${slot.basketCode} (${matchedCoil.widthMm} มม.)`
                 : `พบ Batch ${matchedCoil.batch} ที่ ${slot.basketCode} ชั้น ${matchedLayer} (${matchedCoil.widthMm} มม.)`
-              : `Found ${matchedCoil.batch} at ${slot.basketCode}${isCradleRackBuilding(bId) ? "" : ` Layer ${matchedLayer}`}`,
+              : `Found ${matchedCoil.batch} at ${slot.basketCode}${slot.isOverflow || isCradleRackBuilding(bId) ? "" : ` Layer ${matchedLayer}`}`,
           });
           window.setTimeout(() => {
             engineRef.current?.focusBasket(slot.basketCode, matchedLayer);
@@ -789,18 +874,23 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       setFocusedBasketCode(parsed.basketCode);
 
       const slot = targetLayout.slotByCode.get(parsed.basketCode)!;
+      if (slot.isOverflow) {
+        setShowOverflow(true);
+      }
       const isL1Empty = slot.layer1.coils.length === 0;
-      // Pick layer from scanned suffix if specified, else smart default (E10 is always layer 1;
+      const isSingleTier =
+        Boolean(slot.isOverflow) || isCradleRackBuilding(parsed.buildingId);
+      // Pick layer from scanned suffix if specified, else smart default (E10 & OV are always layer 1;
       // blue baskets forbid L2 while L1 is empty)
       const hasExplicitLayer = /[-/_]?(?:L|LAYER|ชั้น)[12]$/.test(code);
       const requestedLayer2OnEmptyL1 =
-        !isCradleRackBuilding(parsed.buildingId) &&
+        !isSingleTier &&
         hasExplicitLayer &&
         parsed.layer === 2 &&
         isL1Empty;
 
       const nextLayer: 1 | 2 =
-        isCradleRackBuilding(parsed.buildingId) || isL1Empty
+        isSingleTier || isL1Empty
           ? 1
           : hasExplicitLayer
           ? parsed.layer
@@ -828,8 +918,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     setToastMessage({
       type: "error",
       text: isThai
-        ? `รูปแบบรหัสตำแหน่งไม่ถูกต้อง กรุณาสแกนเช่น E9-A01, H2-B05, F-C10 หรือ E10-A01`
-        : `Invalid location code. Expected format like E9-A01, H2-B05, F-C10, E10-A01.`,
+        ? `รูปแบบรหัสตำแหน่งไม่ถูกต้อง กรุณาสแกนเช่น E9-A01, H2-B05, H-OV01, F-C10 หรือ E10-A01`
+        : `Invalid location code. Expected format like E9-A01, H2-B05, H-OV01, F-C10, E10-A01.`,
     });
   };
 
@@ -851,9 +941,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     setIsSavingInbound(true);
     try {
       const targetIsCradle = isCradleRackBuilding(inboundTargetSlot.buildingId);
-      const effectiveLayer: 1 | 2 = targetIsCradle ? 1 : inboundLayer;
+      const targetIsOverflow = Boolean(inboundTargetSlot.isOverflow);
+      const targetIsSingleTier = targetIsCradle || targetIsOverflow;
+      const effectiveLayer: 1 | 2 = targetIsSingleTier ? 1 : inboundLayer;
       if (
-        !targetIsCradle &&
+        !targetIsSingleTier &&
         effectiveLayer === 2 &&
         inboundTargetSlot.layer1.coils.length === 0
       ) {
@@ -867,7 +959,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
         setIsSavingInbound(false);
         return;
       }
-      const canonicalLocation = targetIsCradle
+      const canonicalLocation = targetIsSingleTier
         ? inboundTargetSlot.basketCode
         : formatBasketLayerLocation(
             inboundTargetSlot.basketCode,
@@ -926,7 +1018,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
         description:
           sap?.description || existingActiveRecordForBatch?.description || "",
         coilNo: sap?.coilNo || existingActiveRecordForBatch?.coilNo || "",
-        conditionText: targetIsCradle
+        conditionText: targetIsOverflow
+          ? "แคร่เสริมชั่วคราว 3D"
+          : targetIsCradle
           ? "แคร่เหล็กสามเหลี่ยม E10 3D"
           : "ตะกร้าฟ้า 3D",
       };
@@ -934,7 +1028,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       await saveInboundRecordToCloud(newRecord);
       onInboundRecordSaved?.(newRecord);
       onLogTransaction?.(
-        targetIsCradle ? "E10 Steel Cradle 3D Inbound" : "Blue Basket 3D Inbound",
+        targetIsOverflow
+          ? "Overflow Skid 3D Inbound"
+          : targetIsCradle
+          ? "E10 Steel Cradle 3D Inbound"
+          : "Blue Basket 3D Inbound",
         `Batch ${newRecord.batch} (${effectiveInboundWidthMm} mm) -> ${canonicalLocation}`
       );
 
@@ -1236,9 +1334,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     await persistConfigUpdate(nextConfig);
   };
 
-  // Filtered basket picker list for Step 3 of Inbound Drawer
+  // Filtered basket picker list for Step 3 of Inbound Drawer (includes Roadside Overflow Skids!)
   const step3BasketOptions = useMemo(() => {
-    return inboundBuildingLayout.slots.filter((s) => {
+    if (inboundBasketRowFilter === "OV") {
+      return inboundBuildingLayout.overflowSlots;
+    }
+    const baseSlots = inboundBuildingLayout.slots.filter((s) => {
       if (inboundBasketRowFilter === "ALL") return true;
       if (inboundBasketRowFilter.startsWith("GATE:")) {
         return s.gateId === inboundBasketRowFilter.slice(5);
@@ -1249,6 +1350,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       }
       return s.rowId === inboundBasketRowFilter;
     });
+    return inboundBasketRowFilter === "ALL"
+      ? [...baseSlots, ...inboundBuildingLayout.overflowSlots]
+      : baseSlots;
   }, [inboundBuildingLayout, inboundBasketRowFilter]);
 
   return (
@@ -1343,8 +1447,20 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           : "text-[#6a6d70] dark:text-sky-300"
                       }`}
                     >
-                      ({bLayout.stats.totalCoils})
+                      ({bLayout.stats.totalCoils + bLayout.overflowStats.totalCoils})
                     </span>
+                    {bLayout.overflowStats.skidsTotal > 0 && (
+                      <span
+                        className={`px-1 py-0.5 rounded-[2px] font-mono text-[9.5px] font-bold leading-none tabular-nums ${
+                          active
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-500/25 dark:text-amber-300"
+                        }`}
+                        title={`แคร่เสริมขอบถนน ${bLayout.overflowStats.skidsTotal} ตัว`}
+                      >
+                        +OV{bLayout.overflowStats.skidsTotal}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -1355,7 +1471,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex h-[30px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 w-[185px] sm:w-[205px] focus-within:border-[#087eaf] focus-within:ring-1 focus-within:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:focus-within:border-[#38bdf8]"
+              className="flex h-[30px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 w-[195px] sm:w-[215px] focus-within:border-[#087eaf] focus-within:ring-1 focus-within:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:focus-within:border-[#38bdf8]"
             >
               <Search className="w-3.5 h-3.5 text-[#6a6d70] dark:text-slate-400 shrink-0" />
               <input
@@ -1364,8 +1480,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   isThai
-                    ? "ค้นหา Batch / E9-A01"
-                    : "Search Batch / E9-A01"
+                    ? "ค้นหา Batch / E9-A01 / H-OV01"
+                    : "Search Batch / E9-A01 / H-OV01"
                 }
                 className="bg-transparent !text-[11.5px] font-medium text-[#1d2d3e] dark:text-slate-100 placeholder:text-[#83919c] dark:placeholder:text-slate-500 outline-none w-full"
               />
@@ -1552,8 +1668,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             </div>
           )}
 
-          {/* Top-Left Compact Building Tag */}
-          <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-wrap items-center gap-1.5">
+          {/* Top-Left Compact Building Tag + Stacked Roadside Overflow HUD */}
+          <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-col items-start gap-1.5 max-w-[calc(100%-16px)]">
             <div className="px-2 py-1 rounded-[4px] bg-[#0d1b33]/95 border border-[#1e3a5f] text-[10.5px] font-semibold text-slate-100 flex items-center gap-1.5 shadow-sm">
               <span
                 className={`w-2 h-2 rounded-[2px] shrink-0 ${
@@ -1570,6 +1686,67 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     }`}
               </span>
             </div>
+            {currentLayout.overflowStats.skidsTotal > 0 && (
+              <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-[4px] bg-amber-950/95 border border-amber-500/70 text-[10.5px] font-semibold text-amber-200 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOverflow(true);
+                    const firstOv = currentLayout.overflowSlots[0];
+                    if (firstOv) {
+                      setSelectedBasketCode(firstOv.basketCode);
+                      setSelectedLayer(1);
+                      setFocusedBasketCode(firstOv.basketCode);
+                      window.setTimeout(() => {
+                        engineRef.current?.focusBasket(firstOv.basketCode, 1);
+                      }, 50);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 hover:text-white cursor-pointer transition-colors"
+                  title={
+                    isThai
+                      ? "คลิกเพื่อซูมไปโซนแคร่เสริมขอบถนน"
+                      : "Click to focus roadside overflow zone"
+                  }
+                >
+                  <span className="w-2 h-2 rounded-[2px] bg-amber-400 shrink-0" />
+                  <span>
+                    {isThai ? "แคร่เสริมขอบถนน (OV):" : "Roadside OV:"}{" "}
+                    <strong className="font-mono text-white tabular-nums">
+                      {currentLayout.overflowStats.skidsUsed}/
+                      {currentLayout.overflowStats.skidsTotal}
+                    </strong>{" "}
+                    {isThai ? "ตัว" : "skids"} ·{" "}
+                    <strong className="font-mono text-amber-300 tabular-nums">
+                      {currentLayout.overflowStats.totalCoils}
+                    </strong>{" "}
+                    {isThai ? "ม้วน" : "coils"} ·{" "}
+                    <strong className="font-mono text-amber-300 tabular-nums">
+                      {currentLayout.overflowStats.totalWeightTons.toFixed(2)}
+                    </strong>{" "}
+                    {isThai ? "ตัน" : "t"}
+                  </span>
+                </button>
+                <span className="h-3 w-px bg-amber-500/40" />
+                <button
+                  type="button"
+                  onClick={() => setShowOverflow((v) => !v)}
+                  className={`px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold cursor-pointer transition-colors ${
+                    showOverflow
+                      ? "bg-amber-500/25 text-amber-200 hover:bg-amber-500/40"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  {showOverflow
+                    ? isThai
+                      ? "ซ่อน OV"
+                      : "Hide OV"
+                    : isThai
+                    ? "แสดง OV"
+                    : "Show OV"}
+                </button>
+              </div>
+            )}
             {showInboundDrawer && (
               <div className="px-2 py-1 rounded-[4px] bg-emerald-950/95 border border-emerald-600/60 text-[10.5px] font-semibold text-emerald-300 shadow-sm">
                 {isCurrentCradle
@@ -1577,15 +1754,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     ? "คลิกแคร่เหล็กในฉาก 3D เพื่อเลือกช่องรับเข้าได้ทันที"
                     : "Click any 3D steel cradle to pick inbound slot"
                   : isThai
-                  ? "คลิกตะกร้าในฉาก 3D เพื่อเลือกช่องรับเข้าได้ทันที"
-                  : "Click any 3D basket to pick inbound slot"}
+                  ? "คลิกตะกร้าหรือแคร่เสริมในฉาก 3D เพื่อเลือกช่องรับเข้าได้ทันที"
+                  : "Click any 3D basket or overflow skid to pick inbound slot"}
               </div>
             )}
           </div>
 
-          {/* Top-Right Floating Search Feedback & Toast Banners (Never shifts viewport height) */}
+          {/* Bottom-Right Floating Search Feedback & Toast Banners (Never overlaps Top-Left HUD) */}
           {(searchFeedback || toastMessage) && (
-            <div className="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5 max-w-md">
+            <div className="absolute bottom-2 right-2 z-20 flex flex-col items-end gap-1.5 max-w-md">
               {searchFeedback && (
                 <div
                   className={`px-2.5 py-1.5 rounded-[4px] text-[11.5px] font-semibold flex items-center gap-2 border shadow-md ${
@@ -1649,6 +1826,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-[#1e3a5f]">
                 <span
                   className={`font-mono font-bold ${
+                    hoverInfo.slot.isOverflow ||
                     isCradleRackBuilding(hoverInfo.slot.buildingId)
                       ? "text-amber-300"
                       : hoverInfo.slot.side === "opposite"
@@ -1658,8 +1836,18 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 >
                   {hoverInfo.slot.basketCode}
                 </span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#162848] text-slate-300">
-                  {isCradleRackBuilding(hoverInfo.slot.buildingId)
+                <span
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] ${
+                    hoverInfo.slot.isOverflow
+                      ? "bg-amber-600/30 text-amber-200 border border-amber-500/40"
+                      : "bg-[#162848] text-slate-300"
+                  }`}
+                >
+                  {hoverInfo.slot.isOverflow
+                    ? isThai
+                      ? "แคร่เสริมขอบถนน"
+                      : "Overflow Skid"
+                    : isCradleRackBuilding(hoverInfo.slot.buildingId)
                     ? isThai
                       ? "แคร่เหล็ก 2 ม."
                       : "2m Cradle"
@@ -1672,10 +1860,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     : `L${hoverInfo.layer}`}
                 </span>
               </div>
-              {isCradleRackBuilding(hoverInfo.slot.buildingId) ? (
+              {hoverInfo.slot.isOverflow ||
+              isCradleRackBuilding(hoverInfo.slot.buildingId) ? (
                 <div className="space-y-0.5 text-[10.5px]">
                   <div className="flex justify-between gap-3">
-                    <span className="text-slate-400">แคร่ขา 2 ม.:</span>
+                    <span className="text-slate-400">
+                      {hoverInfo.slot.isOverflow
+                        ? "แคร่เสริม (1 ชั้น):"
+                        : "แคร่ขา 2 ม.:"}
+                    </span>
                     <span className="font-mono font-bold text-white tabular-nums">
                       {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
@@ -1808,6 +2001,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           ))}
                         </>
                       )}
+                      {currentLayout.overflowSlots.length > 0 && (
+                        <option value="OV">
+                          โซนขอบถนน · แคร่เสริม OV ({currentLayout.overflowSlots.length}{" "}
+                          ตัว)
+                        </option>
+                      )}
                     </select>
 
                     {!isCurrentCradle && (
@@ -1867,6 +2066,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-[2px] bg-rose-500 shrink-0" />
                       เต็ม (2,000)
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-orange-500 shrink-0" />
+                      แคร่เสริมขอบถนน (OV)
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-[2px] bg-purple-500 shrink-0" />
@@ -2393,6 +2596,19 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           </button>
                         ))
                       )}
+                      {inboundBuildingLayout.overflowSlots.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setInboundBasketRowFilter("OV")}
+                          className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
+                            inboundBasketRowFilter === "OV"
+                              ? "bg-amber-600 text-white"
+                              : "bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/20 dark:text-amber-300 dark:hover:text-white"
+                          }`}
+                        >
+                          แคร่เสริม OV ({inboundBuildingLayout.overflowSlots.length})
+                        </button>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-5 gap-1 max-h-28 overflow-y-auto pr-0.5">
@@ -2459,8 +2675,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">
-                      {inboundTargetSlot &&
-                      isCradleRackBuilding(inboundTargetSlot.buildingId)
+                      {inboundTargetSlot?.isOverflow
+                        ? "ขั้นที่ 4 · แคร่เสริมขอบถนน (วางชั้นเดียว · ≤ 2,000 มม.)"
+                        : inboundTargetSlot &&
+                          isCradleRackBuilding(inboundTargetSlot.buildingId)
                         ? "ขั้นที่ 4 · แคร่เหล็กขา 2 ม. (วางชั้นเดียว · ≤ 2,000 มม.)"
                         : "ขั้นที่ 4 · เลือกชั้น (สูงสุด 2 ชั้น · ≤ 2,000 มม.)"}
                     </span>
@@ -2478,9 +2696,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   ) : (
                     <>
                       {(() => {
-                        const targetIsCradle = isCradleRackBuilding(
-                          inboundTargetSlot.buildingId
+                        const targetIsOverflow = Boolean(
+                          inboundTargetSlot.isOverflow
                         );
+                        const targetIsCradle =
+                          targetIsOverflow ||
+                          isCradleRackBuilding(inboundTargetSlot.buildingId);
                         const targetLocationLabel = targetIsCradle
                           ? inboundTargetSlot.basketCode
                           : formatBasketLayerLocation(
@@ -2491,8 +2712,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           ? [
                               {
                                 layer: 1 as const,
-                                title:
-                                  "แคร่เหล็กสามเหลี่ยม · ขา 2 เมตร (วางพื้นชั้นเดียว)",
+                                title: targetIsOverflow
+                                  ? "แคร่เสริมชั่วคราว · ขอบถนน (วางพื้นชั้นเดียว)"
+                                  : "แคร่เหล็กสามเหลี่ยม · ขา 2 เมตร (วางพื้นชั้นเดียว)",
                                 state: inboundTargetSlot.layer1,
                                 validation: validationL1,
                               },
@@ -2705,15 +2927,29 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             ) : selectedSlot ? (
               /* PANEL B: Basket Layer 1 & Layer 2 Inspector */
               <div className="p-2.5 overflow-y-auto flex-1 space-y-2.5">
-                <div className="rounded-[6px] bg-[#f7f9fb] border border-[#d9e0e5] dark:bg-[#0c1930] dark:border-[#1e3a5f] px-3 py-2 flex items-center justify-between">
+                <div
+                  className={`rounded-[6px] border px-3 py-2 flex items-center justify-between ${
+                    selectedSlot.isOverflow
+                      ? "bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:border-amber-600/60"
+                      : "bg-[#f7f9fb] border-[#d9e0e5] dark:bg-[#0c1930] dark:border-[#1e3a5f]"
+                  }`}
+                >
                   <div>
                     <div className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-                      อาคาร {selectedSlot.buildingId}
-                      {isDualRoadBuilding(selectedSlot.buildingId)
-                        ? ` · ประตู ${selectedSlot.gateId}`
-                        : ""}{" "}
-                      · แถว {selectedSlot.rowId} ช่อง{" "}
-                      {String(selectedSlot.slotNumber).padStart(2, "0")}
+                      {selectedSlot.isOverflow ? (
+                        <span className="text-amber-700 dark:text-amber-300">
+                          อาคาร {selectedSlot.buildingId} · โซนขอบถนน · แคร่เสริมชั่วคราว (OV)
+                        </span>
+                      ) : (
+                        <>
+                          อาคาร {selectedSlot.buildingId}
+                          {isDualRoadBuilding(selectedSlot.buildingId)
+                            ? ` · ประตู ${selectedSlot.gateId}`
+                            : ""}{" "}
+                          · แถว {selectedSlot.rowId} ช่อง{" "}
+                          {String(selectedSlot.slotNumber).padStart(2, "0")}
+                        </>
+                      )}
                     </div>
                     <div className="text-[15px] font-bold text-[#1d2d3e] dark:text-white font-mono">
                       {selectedSlot.basketCode}
@@ -2729,14 +2965,16 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   </div>
                 </div>
 
-                {/* Display single steel cradle for E10, or Layer 2 on top & Layer 1 on bottom for Blue Basket buildings */}
-                {(isCradleRackBuilding(selectedSlot.buildingId)
+                {/* Display single layer for E10 & Overflow Skids, or Layer 2 on top & Layer 1 on bottom for Blue Basket buildings */}
+                {(selectedSlot.isOverflow ||
+                isCradleRackBuilding(selectedSlot.buildingId)
                   ? [selectedSlot.layer1]
                   : [selectedSlot.layer2, selectedSlot.layer1]
                 ).map((layerObj) => {
-                  const slotIsCradle = isCradleRackBuilding(
-                    selectedSlot.buildingId
-                  );
+                  const slotIsOverflow = Boolean(selectedSlot.isOverflow);
+                  const slotIsCradle =
+                    slotIsOverflow ||
+                    isCradleRackBuilding(selectedSlot.buildingId);
                   const isL2BlockedByEmptyL1 =
                     !slotIsCradle &&
                     layerObj.layer === 2 &&
@@ -2765,7 +3003,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                 : "bg-[#eff4f8] border-[#cde0ec] text-[#087eaf] dark:bg-blue-600/20 dark:border-blue-500/40 dark:text-sky-300"
                             }`}
                           >
-                            {slotIsCradle
+                            {slotIsOverflow
+                              ? "แคร่เสริมชั่วคราว (OV · วางพื้นชั้นเดียว)"
+                              : slotIsCradle
                               ? "แคร่เหล็กฐานสามเหลี่ยม (ขา 2 ม.)"
                               : layerObj.layer === 2
                               ? "ชั้น 2 (ซ้อนบน)"
