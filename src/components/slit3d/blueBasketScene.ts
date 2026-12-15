@@ -20,6 +20,7 @@ import {
   OVERFLOW_SKID_HEIGHT_Y,
   OVERFLOW_SKID_LENGTH_Z,
   OVERFLOW_SKID_WIDTH_X,
+  computeOverflowRackDimensions3D,
   isCradleRackBuilding,
 } from "./blueBasketLayout";
 
@@ -1378,11 +1379,13 @@ export class BlueBasketSceneEngine {
     if (slot.isOverflow) {
       const roadSignX =
         this.currentLayout?.overflowZoneBounds?.roadFacingSignX ?? -1;
+      const rackLen = slot.rackLengthX ?? OVERFLOW_SKID_WIDTH_X;
+      const distScale = Math.max(1, rackLen / 2.6);
       this.targetOrbitLook.set(slot.worldX, 0.85, slot.worldZ);
       this.targetCamPos.set(
-        slot.worldX + roadSignX * 5.0,
-        3.15,
-        slot.worldZ + 4.1
+        slot.worldX + roadSignX * (4.4 * distScale),
+        Math.min(7.5, 2.85 * distScale),
+        slot.worldZ + 3.6 * distScale
       );
       this.isAnimatingCamera = true;
       this.requestRender();
@@ -1608,19 +1611,176 @@ export class BlueBasketSceneEngine {
 
   private buildOverflowSkidMeshGroup(
     layerState: BasketLayerState,
+    rackLengthX: number,
     dimmed: boolean,
     isSelected: boolean,
     isFocused: boolean
   ): THREE.Group {
-    // Overflow skids use the exact Triangular A-Frame 2.0m Steel Cradle Rack silhouette:
-    // dark gunmetal steel A-frame headboard + twin 2.0m hardwood timber sleepers + front tie-plate,
-    // with slit coils resting upright against the inclined wooden A-frame backrest.
-    return this.buildSteelCradleMeshGroup(
-      layerState,
-      dimmed,
-      isSelected,
-      isFocused
-    );
+    // Dynamic-length Triangular A-Frame Steel Cradle Rack:
+    // Fixed A-frame triangular headboard at local -X; twin horizontal steel channels & hardwood sleepers
+    // extend dynamically toward local +X to match the exact accumulated slit coil width (no 2.0m limit!).
+    const group = new THREE.Group();
+    const steelMat = dimmed ? this.cradleSteelDimMat : this.cradleSteelMat;
+    const woodMat = dimmed ? this.cradleWoodDimMat : this.cradleWoodMat;
+
+    const halfL = rackLengthX / 2;
+    const headRearX = -halfL + 0.02;
+    const headFrontX = headRearX + 0.86;
+    const tipX = halfL - 0.02;
+    const timberStartX = headFrontX + 0.02;
+    const timberEndX = tipX - 0.04;
+    const railHalfZ = 0.43;
+
+    const stampBox = (
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number
+    ): THREE.BufferGeometry => {
+      const raw = new THREE.BoxGeometry(w, h, d);
+      const geo = raw.index ? raw.toNonIndexed() : raw.clone();
+      raw.dispose();
+      geo.translate(x, y, z);
+      return geo;
+    };
+
+    const steelParts: THREE.BufferGeometry[] = [];
+    const woodParts: THREE.BufferGeometry[] = [];
+
+    for (const sz of [-railHalfZ, railHalfZ]) {
+      // Lower parallel steel channel base rail running full dynamic rack length
+      steelParts.push(
+        makeBeamBetween(
+          new THREE.Vector3(headRearX, 0.045, sz),
+          new THREE.Vector3(tipX, 0.045, sz),
+          0.085,
+          0.095
+        )
+      );
+      // Dynamic-length hardwood timber sleeper resting atop steel rail
+      woodParts.push(
+        makeBeamBetween(
+          new THREE.Vector3(timberStartX, 0.135, sz),
+          new THREE.Vector3(timberEndX, 0.135, sz),
+          0.095,
+          0.105
+        )
+      );
+      // Front inclined A-frame steel channel upright extending past apex (twin channel ears)
+      steelParts.push(
+        makeBeamBetween(
+          new THREE.Vector3(headFrontX, 0.06, sz),
+          new THREE.Vector3(headRearX + 0.18, E10_CRADLE_HEIGHT_Y, sz),
+          0.09,
+          0.095
+        )
+      );
+      // Inclined hardwood rubbing liner bolted to front face of A-frame upright
+      woodParts.push(
+        makeBeamBetween(
+          new THREE.Vector3(headFrontX + 0.07, 0.14, sz),
+          new THREE.Vector3(headRearX + 0.33, 1.74, sz),
+          0.07,
+          0.092
+        )
+      );
+      // Rear angled steel support leg completing the triangle
+      steelParts.push(
+        makeBeamBetween(
+          new THREE.Vector3(headRearX + 0.02, 0.06, sz),
+          new THREE.Vector3(headRearX + 0.27, 1.76, sz),
+          0.085,
+          0.09
+        )
+      );
+      // Welded triangular corner gusset plates at front & rear of A-frame base
+      steelParts.push(
+        makeTriangleGusset(headFrontX, headFrontX - 0.26, 0.34, sz, 0.04)
+      );
+      steelParts.push(
+        makeTriangleGusset(
+          headRearX + 0.02,
+          headRearX + 0.28,
+          0.34,
+          sz,
+          0.04
+        )
+      );
+    }
+
+    // Flat cross steel tie-plate at open front tip
+    steelParts.push(stampBox(0.22, 0.028, railHalfZ * 2 + 0.11, tipX - 0.06, 0.016, 0));
+
+    // Base cross-beams under A-frame (front & rear) + upper horizontal A-frame cross-brace
+    steelParts.push(stampBox(0.085, 0.085, railHalfZ * 2 + 0.09, headFrontX, 0.045, 0));
+    steelParts.push(stampBox(0.085, 0.085, railHalfZ * 2 + 0.09, headRearX + 0.02, 0.045, 0));
+    steelParts.push(stampBox(0.075, 0.075, railHalfZ * 2, headRearX + 0.3, 1.56, 0));
+
+    // Intermediate steel floor cross-ties along long legs (> 2.2m span) for structural realism
+    const legClearSpan = tipX - headFrontX;
+    if (legClearSpan > 2.2) {
+      const tieCount = Math.floor(legClearSpan / 1.8);
+      for (let i = 1; i <= tieCount; i++) {
+        const tx = headFrontX + (legClearSpan * i) / (tieCount + 1);
+        steelParts.push(stampBox(0.075, 0.04, railHalfZ * 2 + 0.06, tx, 0.022, 0));
+      }
+    }
+
+    const mergedSteel = mergeGeometries(steelParts, false)!;
+    const mergedWood = mergeGeometries(woodParts, false)!;
+    const statusStripGeo = stampBox(0.06, 0.042, railHalfZ * 2 + 0.02, tipX + 0.05, 0.04, 0);
+    for (const g of [...steelParts, ...woodParts]) g.dispose();
+    this.dynamicGeometries.push(mergedSteel, mergedWood, statusStripGeo);
+
+    const steelMesh = new THREE.Mesh(mergedSteel, steelMat);
+    if (!this.isSoftwareGl && !dimmed) {
+      steelMesh.castShadow = true;
+      steelMesh.receiveShadow = true;
+    }
+    group.add(steelMesh);
+
+    const woodMesh = new THREE.Mesh(mergedWood, woodMat);
+    if (!this.isSoftwareGl && !dimmed) {
+      woodMesh.castShadow = true;
+      woodMesh.receiveShadow = true;
+    }
+    group.add(woodMesh);
+
+    const stripMat = isFocused
+      ? this.statusStripFocusedMat
+      : isSelected
+      ? this.statusStripSelectedMat
+      : this.statusStripMats[layerState.status];
+    group.add(new THREE.Mesh(statusStripGeo, stripMat));
+
+    // Slit steel coils resting upright at TRUE 1:1 physical width (mm / 1000) — ZERO 2m compression!
+    if (layerState.coils.length > 0) {
+      let cursorX = headFrontX + 0.04;
+      layerState.coils.forEach((coil, idx) => {
+        const rawW = Math.max(0.055, coil.widthMm / 1000);
+        const visualW = Math.max(0.04, rawW - 0.012);
+        const coilMat = dimmed
+          ? this.cradleSteelDimMat
+          : !coil.hasSapData
+          ? this.coilPendingSapMat
+          : this.coilMaterials[idx % this.coilMaterials.length];
+
+        const coilMesh = new THREE.Mesh(this.coilUnitGeo, coilMat);
+        coilMesh.scale.set(visualW, 1, 1);
+        coilMesh.position.set(cursorX + rawW / 2, 0.74, 0);
+        if (!this.isSoftwareGl && !dimmed) {
+          coilMesh.castShadow = true;
+          coilMesh.receiveShadow = true;
+        }
+        group.add(coilMesh);
+
+        cursorX += rawW;
+      });
+    }
+
+    return group;
   }
 
   private renderOverflowZone(layout: BuildingBasketLayout3D): void {
@@ -1654,9 +1814,19 @@ export class BlueBasketSceneEngine {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    this.dynamicTextures.push(edgeStripeTex);
+    const endStripeTex = createHazardStripeTexture();
+    endStripeTex.repeat.set(Math.max(1, Math.round(bounds.widthX / 1.4)), 1);
+    const endStripeMat = new THREE.MeshStandardMaterial({
+      map: endStripeTex,
+      roughness: 0.55,
+      metalness: 0.1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.dynamicTextures.push(edgeStripeTex, endStripeTex);
     this.dynamicGeometries.push(zonePadGeo, hazardEdgeGeo, hazardEndGeo);
-    this.dynamicMaterials.push(zonePadMat, edgeStripeMat);
+    this.dynamicMaterials.push(zonePadMat, edgeStripeMat, endStripeMat);
 
     const zonePad = new THREE.Mesh(zonePadGeo, zonePadMat);
     zonePad.rotation.x = -Math.PI / 2;
@@ -1675,7 +1845,7 @@ export class BlueBasketSceneEngine {
     this.dynamicRoot.add(roadEdgeStripe);
 
     for (const zSign of [-1, 1]) {
-      const endStripe = new THREE.Mesh(hazardEndGeo, this.overflowHazardMat);
+      const endStripe = new THREE.Mesh(hazardEndGeo, endStripeMat);
       endStripe.rotation.x = -Math.PI / 2;
       endStripe.position.set(
         bounds.centerX,
@@ -1708,63 +1878,62 @@ export class BlueBasketSceneEngine {
     );
     this.dynamicRoot.add(headerMesh);
 
-    // 2. Shared geometries for individual A-frame overflow racks, signs, rectangular focus frames, and raycast hitboxes
+    // 2. Shared sign geometry & invisible raycast material
     const signGeo = new THREE.PlaneGeometry(1.12, 0.48);
-    const hitGeo = new THREE.BoxGeometry(
-      OVERFLOW_SKID_WIDTH_X + 0.12,
-      OVERFLOW_SKID_HEIGHT_Y,
-      OVERFLOW_SKID_LENGTH_Z + 0.12
-    );
-    const focusOuterW = OVERFLOW_SKID_WIDTH_X + 0.16;
-    const focusOuterD = OVERFLOW_SKID_LENGTH_Z + 0.18;
-    const focusShape = new THREE.Shape();
-    focusShape.moveTo(-focusOuterW / 2, -focusOuterD / 2);
-    focusShape.lineTo(focusOuterW / 2, -focusOuterD / 2);
-    focusShape.lineTo(focusOuterW / 2, focusOuterD / 2);
-    focusShape.lineTo(-focusOuterW / 2, focusOuterD / 2);
-    focusShape.closePath();
-    const focusHole = new THREE.Path();
-    const inset = 0.11;
-    focusHole.moveTo(-focusOuterW / 2 + inset, -focusOuterD / 2 + inset);
-    focusHole.lineTo(-focusOuterW / 2 + inset, focusOuterD / 2 - inset);
-    focusHole.lineTo(focusOuterW / 2 - inset, focusOuterD / 2 - inset);
-    focusHole.lineTo(focusOuterW / 2 - inset, -focusOuterD / 2 + inset);
-    focusHole.closePath();
-    focusShape.holes.push(focusHole);
-    const focusFrameGeo = new THREE.ShapeGeometry(focusShape);
-    focusFrameGeo.rotateX(-Math.PI / 2);
-
     const invisibleHitMat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0,
       depthWrite: false,
     });
-    this.dynamicGeometries.push(signGeo, hitGeo, focusFrameGeo);
+    this.dynamicGeometries.push(signGeo);
     this.dynamicMaterials.push(invisibleHitMat);
 
-    // 3. Render every Roadside A-Frame Overflow Rack sequentially along Z
+    // 3. Render every Roadside Variable-Length A-Frame Overflow Rack sequentially along Z
     for (const slot of layout.overflowSlots) {
       const matched = this.matchesFilter(slot);
       const isSelected = f.selectedBasketCode === slot.basketCode;
       const isFocused = f.focusedBasketCode === slot.basketCode;
       const dimmed = !matched && !isSelected && !isFocused;
+      const rackLen =
+        slot.rackLengthX ??
+        computeOverflowRackDimensions3D(slot.layer1.usedWidthMm).totalLengthX;
 
       if (isFocused || isSelected) {
+        const focusOuterW = rackLen + 0.16;
+        const focusOuterD = OVERFLOW_SKID_LENGTH_Z + 0.18;
+        const focusShape = new THREE.Shape();
+        focusShape.moveTo(-focusOuterW / 2, -focusOuterD / 2);
+        focusShape.lineTo(focusOuterW / 2, -focusOuterD / 2);
+        focusShape.lineTo(focusOuterW / 2, focusOuterD / 2);
+        focusShape.lineTo(-focusOuterW / 2, focusOuterD / 2);
+        focusShape.closePath();
+        const focusHole = new THREE.Path();
+        const inset = 0.11;
+        focusHole.moveTo(-focusOuterW / 2 + inset, -focusOuterD / 2 + inset);
+        focusHole.lineTo(-focusOuterW / 2 + inset, focusOuterD / 2 - inset);
+        focusHole.lineTo(focusOuterW / 2 - inset, focusOuterD / 2 - inset);
+        focusHole.lineTo(focusOuterW / 2 - inset, -focusOuterD / 2 + inset);
+        focusHole.closePath();
+        focusShape.holes.push(focusHole);
+        const focusFrameGeo = new THREE.ShapeGeometry(focusShape);
+        focusFrameGeo.rotateX(-Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({
           color: isFocused ? 0xc084fc : 0xf59e0b,
           side: THREE.DoubleSide,
         });
+        this.dynamicGeometries.push(focusFrameGeo);
         this.dynamicMaterials.push(ringMat);
         const frame = new THREE.Mesh(focusFrameGeo, ringMat);
         frame.position.set(slot.worldX, 0.032, slot.worldZ);
         this.dynamicRoot.add(frame);
       }
 
-      // Ground-level single-tier Triangular A-Frame Steel Cradle Rack + coils
-      // Head (A-frame backrest) points toward baskets; open twin-leg tip points toward road
+      // Ground-level single-tier Triangular A-Frame Steel Cradle Rack sized 1:1 to total coil width
+      // Head (A-frame backrest) points toward baskets; open twin-leg tip extends toward road
       if (f.layer !== "2") {
         const skidGroup = this.buildOverflowSkidMeshGroup(
           slot.layer1,
+          rackLen,
           dimmed,
           isSelected,
           isFocused
@@ -1774,18 +1943,11 @@ export class BlueBasketSceneEngine {
         this.dynamicRoot.add(skidGroup);
       }
 
-      // Road-facing tilted barcode nameplate (e.g. H-OV01) positioned cleanly at the open tip (ปลายแคร่)
-      const statusCss =
-        slot.layer1.status === "EMPTY"
-          ? "#22c55e"
-          : slot.layer1.status === "PARTIAL"
-          ? "#38bdf8"
-          : slot.layer1.status === "NEAR_FULL"
-          ? "#f59e0b"
-          : "#f43f5e";
+      // Road-facing tilted barcode nameplate positioned right at THIS rack's open tip (ปลายแคร่)
+      const statusCss = slot.hasAnyCoil ? "#38bdf8" : "#22c55e";
       const summaryTxt = slot.hasAnyCoil
-        ? `${Math.round(slot.layer1.usedWidthMm)}/2000mm · ${slot.totalCoils}ม้วน`
-        : "แคร่ว่าง · 2000mm";
+        ? `${Math.round(slot.layer1.usedWidthMm).toLocaleString()}mm · ${slot.totalCoils}ม้วน`
+        : "แคร่ว่าง · ไม่จำกัดกว้าง";
       const signTex = createOverflowSignTexture(
         slot.basketCode,
         statusCss,
@@ -1802,7 +1964,7 @@ export class BlueBasketSceneEngine {
 
       const signMesh = new THREE.Mesh(signGeo, signMat);
       signMesh.position.set(
-        slot.worldX + bounds.roadFacingSignX * (OVERFLOW_SKID_WIDTH_X / 2 + 0.24),
+        slot.worldX + bounds.roadFacingSignX * (rackLen / 2 + 0.24),
         0.26,
         slot.worldZ
       );
@@ -1812,7 +1974,13 @@ export class BlueBasketSceneEngine {
       signMesh.rotation.x = -0.45;
       this.dynamicRoot.add(signMesh);
 
-      // Raycast hitbox for hover tooltip, click-to-inspect, and guided inbound pick
+      // Per-slot raycast hitbox matching this rack's exact dynamic length
+      const hitGeo = new THREE.BoxGeometry(
+        rackLen + 0.12,
+        OVERFLOW_SKID_HEIGHT_Y,
+        OVERFLOW_SKID_LENGTH_Z + 0.12
+      );
+      this.dynamicGeometries.push(hitGeo);
       const hitMesh = new THREE.Mesh(hitGeo, invisibleHitMat);
       hitMesh.position.set(slot.worldX, OVERFLOW_SKID_HEIGHT_Y / 2, slot.worldZ);
       hitMesh.userData = { slot, layer: 1 as const };
@@ -2615,10 +2783,14 @@ export class BlueBasketSceneEngine {
         this.dynamicMaterials.push(rMat);
         const badge = new THREE.Mesh(rowBadgeGeo, rMat);
         badge.rotation.x = -Math.PI / 2;
-        if (rp.side === "primary" && hasVisibleOverflow) {
-          // Sit cleanly in the 0.90m aisle between A-frame overflow zone pad (right edge 6.76) and slot 01 (left edge 7.66)
+        if (rp.side === "primary" && hasVisibleOverflow && layout.overflowZoneBounds) {
+          // Sit cleanly in the aisle between the aligned A-frame overflow headboard pad and slot 01
           badge.scale.set(0.42, 0.58, 1);
-          badge.position.set(rightPortalEdgeX + 3.66, 0.025, rp.worldZ);
+          badge.position.set(
+            layout.overflowZoneBounds.basketSideEdgeX + 0.45,
+            0.025,
+            rp.worldZ
+          );
         } else {
           const badgeX =
             rp.side === "primary"
@@ -2719,9 +2891,13 @@ export class BlueBasketSceneEngine {
         this.dynamicMaterials.push(rMat);
         const badge = new THREE.Mesh(rowBadgeGeo, rMat);
         badge.rotation.x = -Math.PI / 2;
-        if (hasVisibleOverflowSingle) {
+        if (hasVisibleOverflowSingle && layout.overflowZoneBounds) {
           badge.scale.set(0.42, 0.58, 1);
-          badge.position.set(roadEdgeX + 3.66, 0.025, rp.worldZ);
+          badge.position.set(
+            layout.overflowZoneBounds.basketSideEdgeX + 0.45,
+            0.025,
+            rp.worldZ
+          );
         } else {
           badge.position.set(roadEdgeX + 1.55, 0.025, rp.worldZ);
         }

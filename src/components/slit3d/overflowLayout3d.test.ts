@@ -2,11 +2,34 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   OVERFLOW_SKID_PITCH_Z,
-  OVERFLOW_SKID_WIDTH_X,
+  computeOverflowRackDimensions3D,
+  computeRequiredFrontClearanceForOverflow3D,
   computeRoadsideOverflowPlacements3D,
   mapMasterBuildingTo3D,
   parseOverflowBasketLocation3D,
 } from "./overflowLayout3d";
+
+describe("computeOverflowRackDimensions3D", () => {
+  it("scales rack leg length dynamically to match actual coil width without any 2m cap", () => {
+    const empty = computeOverflowRackDimensions3D(0);
+    const small = computeOverflowRackDimensions3D(250);
+    const medium = computeOverflowRackDimensions3D(1500);
+    const over2m = computeOverflowRackDimensions3D(3400);
+    const over5m = computeOverflowRackDimensions3D(5200);
+
+    assert.equal(empty.legSpanX, 0.65);
+    assert.equal(small.legSpanX, 0.65);
+    assert.equal(medium.legSpanX, 1.74);
+    assert.equal(over2m.legSpanX, 3.64);
+    assert.equal(over5m.legSpanX, 5.44);
+
+    assert.ok(medium.totalLengthX > small.totalLengthX);
+    assert.ok(over2m.totalLengthX > 4.0);
+    assert.ok(over5m.totalLengthX > over2m.totalLengthX);
+    // Sleeper always exceeds actual coil span so coils never overhang off the tip
+    assert.ok(over5m.legSpanX > over5m.coilSpanM);
+  });
+});
 
 describe("parseOverflowBasketLocation3D", () => {
   it("maps all Building H overflow barcodes (H, H2, H3, H4, Thai prefix) into one unified Building H2 zone", () => {
@@ -70,13 +93,25 @@ describe("parseOverflowBasketLocation3D", () => {
 });
 
 describe("computeRoadsideOverflowPlacements3D", () => {
-  it("lines up H-OV01, H3-OV02, H4-OV03 sequentially along Building H2 road edge without overlapping road or H2-A01", () => {
+  it("aligns A-frame headboards near baskets while extending each rack tip by its own coil width (including > 2,000mm)", () => {
     const halfCorridorX = 3.55; // roadWidth 4.6 (2.3) + apron 1.25
+    const usedWidthMmByCode = {
+      "H-OV01": 250,
+      "H-OV02": 1800,
+      "H-OV03": 3600, // exceeds 2,000mm!
+    };
+    const frontClearanceX = computeRequiredFrontClearanceForOverflow3D(
+      "H2",
+      ["H4-OV03", "H-OV01", "H3-OV02", "H2-OV01", "E9-OV01"],
+      usedWidthMmByCode
+    );
     const result = computeRoadsideOverflowPlacements3D({
       buildingId: "H2",
       codes: ["H4-OV03", "H-OV01", "H3-OV02", "H2-OV01", "E9-OV01"],
       slabWidth: 74,
       halfCorridorX,
+      usedWidthMmByCode,
+      frontClearanceX,
     });
 
     // Deduplicates H-OV01 & H2-OV01, ignores E9-OV01, sorts 01 -> 02 -> 03
@@ -85,16 +120,25 @@ describe("computeRoadsideOverflowPlacements3D", () => {
       ["H-OV01", "H-OV02", "H-OV03"]
     );
 
-    const h2FirstSlotLeftEdgeX = halfCorridorX + 5.25 - 2.28 / 2; // 7.66
+    const h2FirstSlotLeftEdgeX = halfCorridorX + frontClearanceX;
     const roadRightEdgeX = 2.3;
     const portalPostRightEdgeX = halfCorridorX + 0.13; // 3.68
 
+    // Each rack's length grows with its coil width
+    assert.ok(result.placements[1].rackLengthX > result.placements[0].rackLengthX);
+    assert.ok(result.placements[2].rackLengthX > result.placements[1].rackLengthX);
+
+    // All A-frame headboards align along the exact same X line facing the baskets
+    const headPositions = result.placements.map(
+      (p) => Math.round((p.worldX + p.rackLengthX / 2) * 1000) / 1000
+    );
+    assert.equal(headPositions[0], headPositions[1]);
+    assert.equal(headPositions[1], headPositions[2]);
+
     for (const p of result.placements) {
-      // rotationY = Math.PI rotates local -X (A-frame head) to +X (toward baskets)
-      // and local +X (open tip) to -X (toward road)
       assert.equal(p.rotationY, Math.PI);
-      const skidRoadTipX = p.worldX - OVERFLOW_SKID_WIDTH_X / 2;
-      const skidBasketHeadX = p.worldX + OVERFLOW_SKID_WIDTH_X / 2;
+      const skidRoadTipX = p.worldX - p.rackLengthX / 2;
+      const skidBasketHeadX = p.worldX + p.rackLengthX / 2;
       assert.ok(
         skidRoadTipX > roadRightEdgeX && skidRoadTipX > portalPostRightEdgeX,
         `Skid ${p.basketCode} road tip (${skidRoadTipX}) must clear road & portal posts`
@@ -127,6 +171,7 @@ describe("computeRoadsideOverflowPlacements3D", () => {
       codes: ["E9-OV02", "E9-OV01"],
       slabWidth,
       halfCorridorX: 3.55,
+      usedWidthMmByCode: { "E9-OV01": 600, "E9-OV02": 1400 },
     });
 
     assert.equal(result.placements.length, 2);
@@ -134,8 +179,8 @@ describe("computeRoadsideOverflowPlacements3D", () => {
     const firstSlotLeftEdge = -12.01 - 2.28 / 2; // -13.15
     for (const p of result.placements) {
       assert.equal(p.rotationY, Math.PI);
-      assert.ok(p.worldX - OVERFLOW_SKID_WIDTH_X / 2 > roadEdgeX);
-      assert.ok(p.worldX + OVERFLOW_SKID_WIDTH_X / 2 < firstSlotLeftEdge);
+      assert.ok(p.worldX - p.rackLengthX / 2 > roadEdgeX);
+      assert.ok(p.worldX + p.rackLengthX / 2 < firstSlotLeftEdge);
     }
 
     // E10 faces opposite (baskets/ROW A at -X, road at +X -> rotationY = 0)
@@ -144,6 +189,7 @@ describe("computeRoadsideOverflowPlacements3D", () => {
       codes: ["E10-OV01"],
       slabWidth: 22.8,
       halfCorridorX: 3.55,
+      usedWidthMmByCode: { "E10-OV01": 2400 },
     });
     assert.equal(e10Res.placements.length, 1);
     assert.equal(e10Res.placements[0].rotationY, 0);
@@ -160,6 +206,7 @@ describe("computeRoadsideOverflowPlacements3D", () => {
     assert.equal(res.placements.length, 0);
     assert.equal(res.zoneBounds, null);
     assert.equal(res.minRequiredSlabDepth, 0);
+    assert.equal(res.maxRackLengthX, 0);
   });
 
   it("maps master building IDs to 3D building IDs", () => {

@@ -6,11 +6,14 @@ import {
 } from "../../services/slitDataService";
 import type { SapMasterItem, SlitBarcodeRecord } from "../SlitFilmManagement";
 import {
+  OVERFLOW_DEFAULT_FRONT_CLEARANCE_X,
   OVERFLOW_SKID_HEIGHT_Y,
   OVERFLOW_SKID_LENGTH_Z,
   OVERFLOW_SKID_PITCH_Z,
   OVERFLOW_SKID_WIDTH_X,
   OverflowZoneBounds3D,
+  computeOverflowRackDimensions3D,
+  computeRequiredFrontClearanceForOverflow3D,
   computeRoadsideOverflowPlacements3D,
   mapMasterBuildingTo3D,
   parseOverflowBasketLocation3D,
@@ -21,6 +24,7 @@ export {
   OVERFLOW_SKID_LENGTH_Z,
   OVERFLOW_SKID_PITCH_Z,
   OVERFLOW_SKID_WIDTH_X,
+  computeOverflowRackDimensions3D,
   mapMasterBuildingTo3D,
   parseOverflowBasketLocation3D,
 };
@@ -177,6 +181,7 @@ export interface BasketLayerState {
   utilizationPercent: number;
   totalWeightKg: number;
   status: BasketLayerStatus;
+  isUnlimitedWidth?: boolean;
 }
 
 export interface BasketSlot3D {
@@ -192,6 +197,10 @@ export interface BasketSlot3D {
   worldZ: number;
   rotationY?: number;
   isOverflow?: boolean;
+  /** Dynamic 3D rack length along X (m) for unlimited-length overflow racks */
+  rackLengthX?: number;
+  /** Dynamic 3D sleeper leg span along X (m) for unlimited-length overflow racks */
+  legSpanX?: number;
   layer1: BasketLayerState;
   layer2: BasketLayerState;
   hasAnyCoil: boolean;
@@ -258,6 +267,7 @@ export interface PlacementValidationResult {
   reasonTh?: string;
   reasonEn?: string;
   blockedEmptyLayer1?: boolean;
+  isUnlimitedWidth?: boolean;
   warningTh?: string;
   warningEn?: string;
   currentUsedWidthMm: number;
@@ -507,11 +517,30 @@ function computeLayerStatus(usedWidthMm: number): BasketLayerStatus {
 function buildLayerState(
   basketCode: string,
   layer: 1 | 2,
-  coils: BasketCoilPlacement[]
+  coils: BasketCoilPlacement[],
+  isUnlimitedWidth = false
 ): BasketLayerState {
   const usedWidthMm = Math.round(
     coils.reduce((sum, c) => sum + c.widthMm, 0) * 10
   ) / 10;
+  const totalWeightKg = Math.round(
+    coils.reduce((sum, c) => sum + c.weightKg, 0)
+  );
+
+  if (isUnlimitedWidth) {
+    return {
+      layer,
+      locationCode: formatBasketLayerLocation(basketCode, layer),
+      coils,
+      usedWidthMm,
+      remainingWidthMm: 0,
+      utilizationPercent: coils.length > 0 ? 100 : 0,
+      totalWeightKg,
+      status: coils.length === 0 ? "EMPTY" : "PARTIAL",
+      isUnlimitedWidth: true,
+    };
+  }
+
   const remainingWidthMm = Math.max(
     0,
     Math.round((MAX_BASKET_WIDTH_MM - usedWidthMm) * 10) / 10
@@ -519,9 +548,6 @@ function buildLayerState(
   const utilizationPercent = Math.min(
     100,
     Math.round((usedWidthMm / MAX_BASKET_WIDTH_MM) * 100)
-  );
-  const totalWeightKg = Math.round(
-    coils.reduce((sum, c) => sum + c.weightKg, 0)
   );
 
   return {
@@ -609,6 +635,19 @@ export function validateBasketPlacement(
   const currentUsedWidthMm = layerState.usedWidthMm;
   const nextUsedWidthMm =
     Math.round((currentUsedWidthMm + incomingWidthMm) * 10) / 10;
+
+  // Temporary overflow skids (แคร่เสริม) have unlimited width capacity and expand dynamically
+  if (slot.isOverflow) {
+    return {
+      ok: true,
+      isUnlimitedWidth: true,
+      currentUsedWidthMm,
+      nextUsedWidthMm,
+      nextRemainingWidthMm: 0,
+      overflowMm: 0,
+    };
+  }
+
   const overflowMm =
     Math.round(Math.max(0, nextUsedWidthMm - MAX_BASKET_WIDTH_MM) * 10) / 10;
   const nextRemainingWidthMm =
@@ -617,7 +656,6 @@ export function validateBasketPlacement(
   // Blue Basket stacking rule: never place a loaded basket on Layer 2 (L2) while Layer 1 (L1) is still empty
   const isLayer1Empty = slot.layer1.coils.length === 0;
   if (
-    !slot.isOverflow &&
     isBlueBasketBuilding(slot.buildingId) &&
     targetLayer === 2 &&
     isLayer1Empty
@@ -746,13 +784,34 @@ export function buildBuildingBasketLayout3D(
     ? (Math.max(1, oppositeRowCount) - 1) * ROW_PITCH_Z
     : 0;
 
+  // Pre-compute accumulated width per overflow skid so extra-long racks (> 2m) dynamically expand front slab apron
+  const overflowCodeList = Array.from(detectedOverflowCodes);
+  const usedWidthMmByOverflowCode: Record<string, number> = {};
+  for (const ovCode of overflowCodeList) {
+    const parsedOv = parseOverflowBasketLocation3D(ovCode);
+    if (!parsedOv || parsedOv.buildingId !== buildingId) continue;
+    const ovCoils = coilsByKey.get(`${parsedOv.basketCode}#L1`) || [];
+    usedWidthMmByOverflowCode[parsedOv.basketCode] =
+      Math.round(ovCoils.reduce((sum, c) => sum + c.widthMm, 0) * 10) / 10;
+  }
+  const frontClearanceX = computeRequiredFrontClearanceForOverflow3D(
+    buildingId,
+    overflowCodeList,
+    usedWidthMmByOverflowCode
+  );
+  const extraFrontX = Math.max(
+    0,
+    Math.round((frontClearanceX - OVERFLOW_DEFAULT_FRONT_CLEARANCE_X) * 1000) /
+      1000
+  );
+
   // Dual-road geometry for Building H2: Central asphalt road at X = 0 separating Gate H4 (-X) & Gate H2 (+X)
   const roadWidth = 4.6;
   const apronWidth = 1.25;
   const halfCorridorX = roadWidth / 2 + apronWidth; // 3.55m from road center to each portal edge
   const primarySlabWidthDual = Math.max(
     18,
-    primarySpanX + BASKET_OUTER_WIDTH_X + 7.6
+    primarySpanX + BASKET_OUTER_WIDTH_X + 7.6 + extraFrontX
   );
   const oppositeSlabWidthDual = Math.max(
     18,
@@ -797,8 +856,9 @@ export function buildBuildingBasketLayout3D(
           worldZ = -sideSpanZ / 2 + slotIndex * E10_BAY_PITCH_Z;
         } else if (isDualRoad) {
           // Mirror across central road at X = 0: slot 01 sits nearest the road on both H2 (+X) and H4 (-X)
-          // Setback 5.25m (4.11m clear inside portal) matches E9/F and accommodates 2.86m roadside A-frame overflow racks cleanly
-          const firstSlotOffsetFromPortal = 5.25;
+          // Primary wing expands smoothly if any roadside overflow rack exceeds standard length
+          const firstSlotOffsetFromPortal =
+            side === "primary" ? 5.25 + extraFrontX : 5.25;
           worldX =
             side === "primary"
               ? halfCorridorX +
@@ -811,7 +871,8 @@ export function buildBuildingBasketLayout3D(
                 );
           worldZ = rowWorldZ;
         } else {
-          worldX = -primarySpanX / 2 + 0.95 + slotIndex * SLOT_PITCH_X;
+          worldX =
+            -primarySpanX / 2 + 0.95 + extraFrontX / 2 + slotIndex * SLOT_PITCH_X;
           worldZ = rowWorldZ;
         }
 
@@ -902,14 +963,16 @@ export function buildBuildingBasketLayout3D(
     ? E10_SLAB_WIDTH
     : isDualRoad
     ? oppositeSlabWidthDual + halfCorridorX * 2 + primarySlabWidthDual
-    : Math.max(18, primarySpanX + BASKET_OUTER_WIDTH_X + 6.4);
+    : Math.max(18, primarySpanX + BASKET_OUTER_WIDTH_X + 6.4 + extraFrontX);
 
-  // Build automatic roadside Overflow Skid line (e.g. H-OV01..H-OVnn lined along H2 road edge)
+  // Build automatic roadside Overflow Skid line (dynamic length per skid based on real accumulated coil width)
   const overflowPlan = computeRoadsideOverflowPlacements3D({
     buildingId,
-    codes: Array.from(detectedOverflowCodes),
+    codes: overflowCodeList,
     slabWidth,
     halfCorridorX,
+    usedWidthMmByCode: usedWidthMmByOverflowCode,
+    frontClearanceX,
   });
 
   const overflowSlots: BasketSlot3D[] = [];
@@ -919,9 +982,9 @@ export function buildBuildingBasketLayout3D(
 
   for (const ov of overflowPlan.placements) {
     const l1Coils = coilsByKey.get(`${ov.basketCode}#L1`) || [];
-    const layer1 = buildLayerState(ov.basketCode, 1, l1Coils);
+    const layer1 = buildLayerState(ov.basketCode, 1, l1Coils, true);
     layer1.locationCode = ov.basketCode;
-    const layer2 = buildLayerState(ov.basketCode, 2, []);
+    const layer2 = buildLayerState(ov.basketCode, 2, [], true);
     const hasAnyCoil = l1Coils.length > 0;
     const ovGateId = buildingId === "H2" ? "H" : buildingId;
 
@@ -938,6 +1001,8 @@ export function buildBuildingBasketLayout3D(
       worldZ: ov.worldZ,
       rotationY: ov.rotationY,
       isOverflow: true,
+      rackLengthX: ov.rackLengthX,
+      legSpanX: ov.legSpanX,
       layer1,
       layer2,
       hasAnyCoil,

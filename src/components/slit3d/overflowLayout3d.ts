@@ -16,6 +16,15 @@ export interface ParsedOverflowLocation3D {
   isOverflow: true;
 }
 
+export interface OverflowRackDimensions3D {
+  /** Total accumulated coil width in meters (unbounded, 1:1 true scale) */
+  coilSpanM: number;
+  /** Length of twin horizontal timber sleepers from A-frame headboard face to open tip */
+  legSpanX: number;
+  /** Overall rack length along X from A-frame rear back to open front tip */
+  totalLengthX: number;
+}
+
 export interface OverflowPlacement3D {
   basketCode: string;
   slotNumber: number;
@@ -24,6 +33,10 @@ export interface OverflowPlacement3D {
   worldZ: number;
   /** Y rotation in radians so the A-frame head (local -X) faces baskets and open tip (local +X) faces road */
   rotationY: number;
+  /** Dynamic total rack length along X (m) computed from actual coil width */
+  rackLengthX: number;
+  /** Dynamic sleeper leg span along X (m) */
+  legSpanX: number;
 }
 
 export interface OverflowZoneBounds3D {
@@ -33,15 +46,50 @@ export interface OverflowZoneBounds3D {
   lengthZ: number;
   /** Direction (+1 or -1 on X) pointing toward the driving road */
   roadFacingSignX: 1 | -1;
+  /** World X edge of the zone pad on the basket-facing (headboard) side */
+  basketSideEdgeX: number;
 }
 
 // 3D Overflow Skid dimensions (1 world unit = 1 meter)
-// Triangular A-frame 2.0m steel cradle rack placed perpendicular to the road:
-// Head (A-frame backrest) faces the baskets; open twin-leg tip faces the road for forklift loading.
-export const OVERFLOW_SKID_WIDTH_X = 2.86; // Rack length perpendicular to road (head-to-tip = E10_CRADLE_TOTAL_LENGTH_X)
+// Triangular A-frame steel cradle rack placed perpendicular to the road:
+// Head (A-frame backrest) faces the baskets; open twin-leg tip extends toward the road
+// dynamically based on total slit coil width (no 2.0m limit!).
+export const OVERFLOW_AFRAME_HEAD_DEPTH_X = 0.88; // Depth of triangular A-frame headboard
+export const OVERFLOW_MIN_LEG_SPAN_X = 0.65; // Compact minimum horizontal rail span when empty / single narrow coil
+export const OVERFLOW_TIP_MARGIN_X = 0.24; // Nose margin past last coil + front steel tie-plate
+export const OVERFLOW_REAR_BASE_MARGIN_X = 0.04; // Rear base channel overhang
+export const OVERFLOW_SKID_WIDTH_X = 2.86; // Reference nominal 2m rack length (used as fallback)
 export const OVERFLOW_SKID_LENGTH_Z = 1.44; // Rack width parallel to road (encloses 1.32m slit coil OD)
 export const OVERFLOW_SKID_HEIGHT_Y = 1.96; // A-frame headboard peak height
 export const OVERFLOW_SKID_PITCH_Z = 2.05; // Center-to-center spacing side-by-side along roadside line
+export const OVERFLOW_DEFAULT_FRONT_CLEARANCE_X = 4.11; // Standard portal-to-slot01 clearance
+
+/**
+ * Computes exact 3D A-frame overflow rack length from total accumulated slit coil width (mm).
+ * No 2,000 mm cap: the horizontal twin timber sleepers grow 1:1 with the real total coil width.
+ */
+export function computeOverflowRackDimensions3D(
+  usedWidthMm: number
+): OverflowRackDimensions3D {
+  const safeMm =
+    Number.isFinite(usedWidthMm) && usedWidthMm > 0 ? usedWidthMm : 0;
+  const coilSpanM = Math.round((safeMm / 1000) * 1000) / 1000;
+  const legSpanX =
+    Math.round(
+      Math.max(OVERFLOW_MIN_LEG_SPAN_X, coilSpanM + OVERFLOW_TIP_MARGIN_X) *
+        1000
+    ) / 1000;
+  const totalLengthX =
+    Math.round(
+      (OVERFLOW_AFRAME_HEAD_DEPTH_X + legSpanX + OVERFLOW_REAR_BASE_MARGIN_X) *
+        1000
+    ) / 1000;
+  return {
+    coilSpanM,
+    legSpanX,
+    totalLengthX,
+  };
+}
 
 /**
  * Parses temporary overflow skid barcodes into a unified 3D building coordinate.
@@ -129,32 +177,62 @@ export function mapMasterBuildingTo3D(
 }
 
 /**
- * Computes clean sequential roadside world positions for triangular A-frame overflow racks.
+ * Computes required front-of-slab clearance (portal edge to Slot 01 left edge)
+ * so even extra-long overflow racks (> 2m coils) fit cleanly between the road and baskets.
+ */
+export function computeRequiredFrontClearanceForOverflow3D(
+  buildingId: OverflowBuildingId3D,
+  codes: string[],
+  usedWidthMmByCode: Record<string, number> = {}
+): number {
+  let maxRackLen = 0;
+  for (const raw of codes) {
+    const parsed = parseOverflowBasketLocation3D(raw);
+    if (!parsed || parsed.buildingId !== buildingId) continue;
+    const widthMm = usedWidthMmByCode[parsed.basketCode] ?? 0;
+    const dims = computeOverflowRackDimensions3D(widthMm);
+    if (dims.totalLengthX > maxRackLen) maxRackLen = dims.totalLengthX;
+  }
+  if (maxRackLen <= 0) return OVERFLOW_DEFAULT_FRONT_CLEARANCE_X;
+  // Portal margin (0.23m) + maxRackLen + ROW badge aisle (1.02m)
+  return (
+    Math.round(
+      Math.max(OVERFLOW_DEFAULT_FRONT_CLEARANCE_X, maxRackLen + 1.25) * 1000
+    ) / 1000
+  );
+}
+
+/**
+ * Computes clean sequential roadside world positions for variable-length A-frame overflow racks.
  *
- * Orientation rule ("หันหัวแคร่ไปทางตะกร้า หันปลายแคร่มาทางถนน"):
- * - Local rack geometry has A-frame head at -X (-1.44) and open twin-leg tip at +X (+1.42).
- * - H2 (dual-road, baskets at +X, road at -X):
- *   worldX = halfCorridorX + 1.65 (5.20), rotationY = Math.PI
- *   -> A-frame head at +6.64 facing Gate H2 baskets (slot 01 left edge = 7.66),
- *   -> open tip at +3.78 facing central road (-X, road edge = 2.30).
- * - E9 / F (single-side, baskets at +X, exterior road at -X):
- *   worldX = -slabWidth / 2 + 1.65, rotationY = Math.PI
- *   -> A-frame head faces baskets (+X), open tip faces exterior road (-X).
- * - E10 (cradle building, ROW A racks at -X, center road at +X):
- *   worldX = -2.15, rotationY = 0
- *   -> A-frame head at -3.59 faces ROW A (-X), open tip at -0.73 faces center road (+X).
+ * Alignment & Orientation ("หันหัวแคร่ไปทางตะกร้า หันปลายแคร่มาทางถนน" + ความยาวตามหน้ากว้างจริง):
+ * - All overflow racks align their A-frame headboards (หัวแคร่) along a clean line facing the baskets,
+ *   while each rack's open twin-leg tip (ปลายแคร่) extends toward the road according to its actual coil width!
+ * - H2 / E9 / F: baskets at +X, road at -X -> rotationY = Math.PI, roadFacingSignX = -1.
+ * - E10: ROW A racks at -X, central road at +X -> rotationY = 0, roadFacingSignX = +1.
  */
 export function computeRoadsideOverflowPlacements3D(params: {
   buildingId: OverflowBuildingId3D;
   codes: string[];
   slabWidth: number;
   halfCorridorX: number;
+  usedWidthMmByCode?: Record<string, number>;
+  /** Optional portal-to-slot01 clearance (for H2/E9/F) so headboards align neatly right beside the ROW badge aisle */
+  frontClearanceX?: number;
 }): {
   placements: OverflowPlacement3D[];
   zoneBounds: OverflowZoneBounds3D | null;
   minRequiredSlabDepth: number;
+  maxRackLengthX: number;
 } {
-  const { buildingId, codes, slabWidth, halfCorridorX } = params;
+  const {
+    buildingId,
+    codes,
+    slabWidth,
+    halfCorridorX,
+    usedWidthMmByCode = {},
+    frontClearanceX = OVERFLOW_DEFAULT_FRONT_CLEARANCE_X,
+  } = params;
 
   // Deduplicate & sort numerically by slotNumber (H-OV01, H-OV02, H-OV03...)
   const byCode = new Map<string, ParsedOverflowLocation3D>();
@@ -175,50 +253,75 @@ export function computeRoadsideOverflowPlacements3D(params: {
       placements: [],
       zoneBounds: null,
       minRequiredSlabDepth: 0,
+      maxRackLengthX: 0,
     };
   }
 
-  let worldX: number;
+  const dimsList = ordered.map((item) =>
+    computeOverflowRackDimensions3D(usedWidthMmByCode[item.basketCode] ?? 0)
+  );
+  const maxRackLengthX = Math.max(...dimsList.map((d) => d.totalLengthX));
+
   let rotationY: number;
   let roadFacingSignX: 1 | -1;
+  // Shared headboard alignment edge X (every rack's A-frame back touches this line!)
+  let headBackAnchorX: number;
 
   if (buildingId === "H2") {
-    // Gate H2 front edge: A-frame head toward +X baskets, open tip toward -X central road
-    worldX = halfCorridorX + 1.65; // 3.55 + 1.65 = 5.20
+    // Gate H2 front apron: portal at halfCorridorX (3.55), slot 01 left edge at halfCorridorX + frontClearanceX
+    // Leave 1.02m aisle for ROW A-D floor badges between headboard back and slot 01
     rotationY = Math.PI;
     roadFacingSignX = -1;
+    const slot01LeftEdgeX = halfCorridorX + frontClearanceX;
+    headBackAnchorX = slot01LeftEdgeX - 1.02;
   } else if (buildingId === "E10") {
-    // Left shoulder of E10 central road: A-frame head toward -X ROW A, open tip toward +X road
-    worldX = -2.15;
+    // Left shoulder of E10 central road: A-frame head aligned along left road border (-3.65), open tip extends +X
     rotationY = 0;
     roadFacingSignX = 1;
+    headBackAnchorX = -3.65;
   } else {
-    // E9 & F: front edge inside slab: A-frame head toward +X baskets, open tip toward -X road
-    worldX = -slabWidth / 2 + 1.65;
+    // E9 & F: portal at -slabWidth / 2, slot 01 left edge at -slabWidth / 2 + frontClearanceX
     rotationY = Math.PI;
     roadFacingSignX = -1;
+    const slot01LeftEdgeX = -slabWidth / 2 + frontClearanceX;
+    headBackAnchorX = slot01LeftEdgeX - 1.02;
   }
 
   const count = ordered.length;
   const totalLineSpanZ = (count - 1) * OVERFLOW_SKID_PITCH_Z;
   const startZ = -totalLineSpanZ / 2;
 
-  const placements: OverflowPlacement3D[] = ordered.map((item, idx) => ({
-    basketCode: item.basketCode,
-    slotNumber: item.slotNumber,
-    slotIndex: idx,
-    worldX: Math.round(worldX * 1000) / 1000,
-    worldZ: Math.round((startZ + idx * OVERFLOW_SKID_PITCH_Z) * 1000) / 1000,
-    rotationY,
-  }));
+  const placements: OverflowPlacement3D[] = ordered.map((item, idx) => {
+    const dims = dimsList[idx];
+    // Center X = headBackAnchorX shifted toward the road by half this rack's own totalLengthX
+    const centerX = headBackAnchorX + roadFacingSignX * (dims.totalLengthX / 2);
+    return {
+      basketCode: item.basketCode,
+      slotNumber: item.slotNumber,
+      slotIndex: idx,
+      worldX: Math.round(centerX * 1000) / 1000,
+      worldZ: Math.round((startZ + idx * OVERFLOW_SKID_PITCH_Z) * 1000) / 1000,
+      rotationY,
+      rackLengthX: dims.totalLengthX,
+      legSpanX: dims.legSpanX,
+    };
+  });
 
+  const padWidthX = Math.round((maxRackLengthX + 0.26) * 1000) / 1000;
+  const basketSideEdgeX =
+    Math.round((headBackAnchorX - roadFacingSignX * 0.13) * 1000) / 1000;
+  const zoneCenterX =
+    Math.round((basketSideEdgeX + roadFacingSignX * (padWidthX / 2)) * 1000) /
+    1000;
   const lengthZ = totalLineSpanZ + OVERFLOW_SKID_LENGTH_Z + 0.96;
+
   const zoneBounds: OverflowZoneBounds3D = {
-    centerX: Math.round(worldX * 1000) / 1000,
+    centerX: zoneCenterX,
     centerZ: 0,
-    widthX: Math.round((OVERFLOW_SKID_WIDTH_X + 0.26) * 1000) / 1000,
+    widthX: padWidthX,
     lengthZ: Math.round(lengthZ * 1000) / 1000,
     roadFacingSignX,
+    basketSideEdgeX,
   };
 
   const minRequiredSlabDepth = Math.round((lengthZ + 2.8) * 1000) / 1000;
@@ -227,5 +330,6 @@ export function computeRoadsideOverflowPlacements3D(params: {
     placements,
     zoneBounds,
     minRequiredSlabDepth,
+    maxRackLengthX,
   };
 }

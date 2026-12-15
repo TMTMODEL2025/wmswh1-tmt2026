@@ -1,4 +1,4 @@
-import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
+import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import {
   getFirestore,
@@ -25,84 +25,68 @@ setLogLevel("silent");
 // Clean orphaned firestore_targets_* / stale date caches from localStorage before Firestore boots
 pruneStaleLocalStorageCaches({ removeOrphanFirestoreKeys: true });
 
-function initNamedApp(cfg: WmsFirebaseProjectConfig, isDefaultApp = false): FirebaseApp {
+function initSingleDefaultApp(cfg: WmsFirebaseProjectConfig): FirebaseApp {
   const existingApps = getApps();
-  if (isDefaultApp) {
-    const existingDefault = existingApps.find((a) => a.name === "[DEFAULT]");
-    if (existingDefault) return existingDefault;
-    return initializeApp({
-      apiKey: cfg.apiKey,
-      authDomain: cfg.authDomain,
-      projectId: cfg.projectId,
-      storageBucket: cfg.storageBucket,
-      messagingSenderId: cfg.messagingSenderId,
-      appId: cfg.appId,
-      measurementId: cfg.measurementId,
-    });
-  }
-
-  const existingNamed = existingApps.find((a) => a.name === cfg.appName);
-  if (existingNamed) return getApp(cfg.appName);
-
-  return initializeApp(
-    {
-      apiKey: cfg.apiKey,
-      authDomain: cfg.authDomain,
-      projectId: cfg.projectId,
-      storageBucket: cfg.storageBucket,
-      messagingSenderId: cfg.messagingSenderId,
-      appId: cfg.appId,
-      measurementId: cfg.measurementId,
-    },
-    cfg.appName
-  );
+  const existingDefault = existingApps.find((a) => a.name === "[DEFAULT]");
+  if (existingDefault) return existingDefault;
+  return initializeApp({
+    apiKey: cfg.apiKey,
+    authDomain: cfg.authDomain,
+    projectId: cfg.projectId,
+    storageBucket: cfg.storageBucket,
+    messagingSenderId: cfg.messagingSenderId,
+    appId: cfg.appId,
+    ...(cfg.measurementId ? { measurementId: cfg.measurementId } : {}),
+  });
 }
 
-function initProjectFirestore(firebaseApp: FirebaseApp): Firestore {
+function initProjectFirestore(firebaseApp: FirebaseApp, databaseId: string): Firestore {
+  const resolvedDbId = databaseId || "(default)";
   try {
     // Use IndexedDB-only single-tab cache (forceOwnership: true) so Firestore NEVER writes
     // firestore_targets_* into the 5 MB window.localStorage (which caused QuotaExceededError -> ID: b815).
-    // All 5 new projects use Standard edition `(default)` database.
-    return initializeFirestore(firebaseApp, {
-      localCache: persistentLocalCache({
-        tabManager: persistentSingleTabManager({ forceOwnership: true }),
-      }),
-      experimentalAutoDetectLongPolling: true,
-    });
+    return initializeFirestore(
+      firebaseApp,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentSingleTabManager({ forceOwnership: true }),
+        }),
+        experimentalAutoDetectLongPolling: true,
+      },
+      resolvedDbId
+    );
   } catch {
     try {
-      return initializeFirestore(firebaseApp, {
-        localCache: memoryLocalCache(),
-        experimentalAutoDetectLongPolling: true,
-      });
+      return initializeFirestore(
+        firebaseApp,
+        {
+          localCache: memoryLocalCache(),
+          experimentalAutoDetectLongPolling: true,
+        },
+        resolvedDbId
+      );
     } catch {
-      return getFirestore(firebaseApp);
+      return getFirestore(firebaseApp, resolvedDbId);
     }
   }
 }
 
-// 1. Admin & Core (Default App) -> tmt-wms-admin
-export const appAdmin = initNamedApp(WMS_FIREBASE_PROJECTS.admin, true);
-export const app = appAdmin;
-export const dbAdmin = initProjectFirestore(appAdmin);
-export const db = dbAdmin; // Backward-compatible alias for Admin/Core services
-export const auth = getAuth(appAdmin);
+// Single Unified Firebase App & Firestore Database (winter-planet-qdzmz)
+const unifiedConfig = WMS_FIREBASE_PROJECTS.admin;
+export const app = initSingleDefaultApp(unifiedConfig);
+export const appAdmin = app;
+export const appSlit = app;
+export const appCoil = app;
+export const appRm = app;
+export const appForklift = app;
 
-// 2. Slit Film Warehouse -> tmt-wms-slit
-export const appSlit = initNamedApp(WMS_FIREBASE_PROJECTS.slit);
-export const dbSlit = initProjectFirestore(appSlit);
-
-// 3. Steel Coil Warehouse -> tmt-wms-coil
-export const appCoil = initNamedApp(WMS_FIREBASE_PROJECTS.coil);
-export const dbCoil = initProjectFirestore(appCoil);
-
-// 4. RM Steel Sheet Warehouse -> tmt-wms-rm
-export const appRm = initNamedApp(WMS_FIREBASE_PROJECTS.rm);
-export const dbRm = initProjectFirestore(appRm);
-
-// 5. Fleet / Material Handling -> tmt-wms-fleet
-export const appForklift = initNamedApp(WMS_FIREBASE_PROJECTS.fleet);
-export const dbForklift = initProjectFirestore(appForklift);
+export const db = initProjectFirestore(app, unifiedConfig.firestoreDatabaseId);
+export const dbAdmin = db;
+export const dbSlit = db;
+export const dbCoil = db;
+export const dbRm = db;
+export const dbForklift = db;
+export const auth = getAuth(app);
 
 export { WMS_FIREBASE_PROJECTS, getFirestoreRestBase, getFirebaseConsoleDataUrl };
 
@@ -199,14 +183,14 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Initial connection test (runs once per browser session on tmt-wms-admin to avoid redundant read quota)
+// Initial connection test (runs once per browser session on winter-planet-qdzmz to avoid redundant read quota)
 async function testConnection() {
   try {
     if (typeof window !== "undefined" && window.sessionStorage) {
-      if (window.sessionStorage.getItem("tmt_firestore_conn_tested_v2") === "1") {
+      if (window.sessionStorage.getItem("tmt_firestore_conn_tested_v3") === "1") {
         return;
       }
-      window.sessionStorage.setItem("tmt_firestore_conn_tested_v2", "1");
+      window.sessionStorage.setItem("tmt_firestore_conn_tested_v3", "1");
     }
     await getDocFromServer(doc(dbAdmin, "test", "connection"));
   } catch (error) {

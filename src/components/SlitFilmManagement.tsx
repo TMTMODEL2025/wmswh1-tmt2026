@@ -257,6 +257,7 @@ interface SlitFilmManagementProps {
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
   activeMode?: "inbound" | "outbound" | "operator_receive" | "movement_history" | "relocate_layout" | "stock_balance" | "space_management" | "location_3d" | "return_warehouse" | "daily_report" | "equipment_inspection" | "workforce_management" | "transfer_car_report" | "tmt_recheck" | "tmt_recheck_report";
   onModeChange?: (mode: "inbound" | "outbound" | "operator_receive" | "movement_history" | "relocate_layout" | "stock_balance" | "space_management" | "location_3d" | "return_warehouse" | "daily_report" | "equipment_inspection" | "workforce_management" | "transfer_car_report" | "tmt_recheck" | "tmt_recheck_report") => void;
+  onNavigateToAdminShiftSchedule?: () => void;
 }
 
 const FIORI_BTN_BASE =
@@ -1035,6 +1036,7 @@ export function SlitFilmManagement({
   onLogTransaction,
   activeMode: externalMode,
   onModeChange,
+  onNavigateToAdminShiftSchedule,
 }: SlitFilmManagementProps) {
   const { language } = useLanguage();
   const isThai = language === "th";
@@ -6873,6 +6875,7 @@ export function SlitFilmManagement({
         <SlitWorkforceManagementView
           isThai={isThai}
           onLogTransaction={onLogTransaction}
+          onNavigateToAdminShiftSchedule={onNavigateToAdminShiftSchedule}
         />
       )}
 

@@ -3508,6 +3508,15 @@ function WmsApp({
               <SlitFilmManagement
                 activeMode={slitMode}
                 onModeChange={setSlitMode}
+                onNavigateToAdminShiftSchedule={
+                  canAccessMenu("admin")
+                    ? () => {
+                        setActive("admin");
+                        setAdminTab("shift_schedule");
+                        setSelectedRecord(null);
+                      }
+                    : undefined
+                }
                 onLogTransaction={(activity, reference, status) => {
                   logModuleActivity("Slit / Film", activity, reference, status, "slit");
                 }}

@@ -1107,9 +1107,50 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "warningId", "chunkIndex", "totalChunks", "fileName", "mimeType", "data", "updatedAt"]
+    },
+    "WarehouseStockChunk": {
+      "title": "Warehouse Stock Chunk",
+      "description": "Hash-partitioned Firestore stock chunk bundling multiple inventory items into compact documents to conserve free-tier quota",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bucketIndex": { "type": "number" },
+        "shardIndex": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "approxBytes": { "type": "number" },
+        "items": { "type": "object" },
+        "deletedIds": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "bucketIndex", "shardIndex", "updatedAt"]
+    },
+    "WarehouseDailyBucket": {
+      "title": "Warehouse Daily Bucket",
+      "description": "Date-sharded Firestore daily bucket bundling scan/transaction records by YYYY-MM-DD to conserve free-tier quota",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateYmd": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "monthKey": { "type": "string", "minLength": 7, "maxLength": 7 },
+        "shardIndex": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "approxBytes": { "type": "number" },
+        "items": { "type": "object" },
+        "deletedIds": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "dateYmd", "monthKey", "shardIndex", "updatedAt"]
     }
   },
   "firestore": {
+    "/slit_inbound_buckets/{bucketId}": {
+      "schema": "WarehouseDailyBucket",
+      "description": "Quota-optimized daily bucket shards for scanned inbound slit coils"
+    },
+    "/slit_outbound_buckets/{bucketId}": {
+      "schema": "WarehouseDailyBucket",
+      "description": "Quota-optimized daily bucket shards for dispatched outbound slit coils"
+    },
     "/slit_inbound/{recordId}": {
       "schema": "SlitInboundRecord",
       "description": "Collection of scanned inbound slit coils"
@@ -1130,6 +1171,14 @@
       "schema": "SlitWarehouseSpaceConfig",
       "description": "Collection of warehouse space configurations, basket layouts, and real-time space summary metrics"
     },
+    "/coil_stock_chunks/{chunkId}": {
+      "schema": "WarehouseStockChunk",
+      "description": "Quota-optimized hash-partitioned stock chunks for steel coil inventory"
+    },
+    "/coil_tx_buckets/{bucketId}": {
+      "schema": "WarehouseDailyBucket",
+      "description": "Quota-optimized daily bucket shards for steel coil transactions"
+    },
     "/coil_stock/{recordId}": {
       "schema": "CoilStockRecord",
       "description": "Dedicated collection for steel coil inventory stock"
@@ -1149,6 +1198,14 @@
     "/coil_sap_chunks/{chunkId}": {
       "schema": "CoilSapChunk",
       "description": "Dedicated collection for steel coil SAP master data chunks"
+    },
+    "/rm_stock_chunks/{chunkId}": {
+      "schema": "WarehouseStockChunk",
+      "description": "Quota-optimized hash-partitioned stock chunks for RM steel sheet inventory"
+    },
+    "/rm_tx_buckets/{bucketId}": {
+      "schema": "WarehouseDailyBucket",
+      "description": "Quota-optimized daily bucket shards for RM steel sheet transactions"
     },
     "/rm_stock/{recordId}": {
       "schema": "RmStockRecord",

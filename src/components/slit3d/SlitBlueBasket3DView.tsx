@@ -1870,9 +1870,18 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         : "แคร่ขา 2 ม.:"}
                     </span>
                     <span className="font-mono font-bold text-white tabular-nums">
-                      {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
-                      {MAX_BASKET_WIDTH_MM} มม. (
-                      {hoverInfo.slot.layer1.coils.length} ม้วน)
+                      {hoverInfo.slot.isOverflow ? (
+                        <>
+                          {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} มม. (
+                          {hoverInfo.slot.layer1.coils.length} ม้วน · ไม่จำกัด)
+                        </>
+                      ) : (
+                        <>
+                          {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
+                          {MAX_BASKET_WIDTH_MM} มม. (
+                          {hoverInfo.slot.layer1.coils.length} ม้วน)
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -2676,7 +2685,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">
                       {inboundTargetSlot?.isOverflow
-                        ? "ขั้นที่ 4 · แคร่เสริมขอบถนน (วางชั้นเดียว · ≤ 2,000 มม.)"
+                        ? "ขั้นที่ 4 · แคร่เสริมขอบถนน (วางชั้นเดียว · ไม่จำกัดความยาว)"
                         : inboundTargetSlot &&
                           isCradleRackBuilding(inboundTargetSlot.buildingId)
                         ? "ขั้นที่ 4 · แคร่เหล็กขา 2 ม. (วางชั้นเดียว · ≤ 2,000 มม.)"
@@ -2713,7 +2722,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               {
                                 layer: 1 as const,
                                 title: targetIsOverflow
-                                  ? "แคร่เสริมชั่วคราว · ขอบถนน (วางพื้นชั้นเดียว)"
+                                  ? "แคร่เสริมชั่วคราว · ขอบถนน (วางพื้นชั้นเดียว · ไม่จำกัดความยาว)"
                                   : "แคร่เหล็กสามเหลี่ยม · ขา 2 เมตร (วางพื้นชั้นเดียว)",
                                 state: inboundTargetSlot.layer1,
                                 validation: validationL1,
@@ -2751,15 +2760,18 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                   (!isL2BlockedByEmptyL1 &&
                                     inboundLayer === card.layer);
                                 const overLimit =
+                                  !targetIsOverflow &&
                                   card.validation.overflowMm > 0;
-                                const projectedPct = Math.min(
-                                  100,
-                                  Math.round(
-                                    (card.validation.nextUsedWidthMm /
-                                      MAX_BASKET_WIDTH_MM) *
-                                      100
-                                  )
-                                );
+                                const projectedPct = targetIsOverflow
+                                  ? 100
+                                  : Math.min(
+                                      100,
+                                      Math.round(
+                                        (card.validation.nextUsedWidthMm /
+                                          MAX_BASKET_WIDTH_MM) *
+                                          100
+                                      )
+                                    );
                                 return (
                                   <button
                                     key={card.layer}
@@ -2813,6 +2825,14 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                             {effectiveInboundWidthMm}
                                           </span>{" "}
                                           มม.
+                                          {targetIsOverflow && (
+                                            <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                                              {" "}
+                                              = รวม{" "}
+                                              {card.validation.nextUsedWidthMm.toLocaleString()}{" "}
+                                              มม.
+                                            </span>
+                                          )}
                                         </>
                                       )}
                                     </div>
@@ -2821,6 +2841,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                         className={`h-full transition-all ${
                                           isL2BlockedByEmptyL1
                                             ? "bg-slate-400 dark:bg-slate-700"
+                                            : targetIsOverflow
+                                            ? "bg-amber-500"
                                             : overLimit
                                             ? "bg-rose-500"
                                             : projectedPct >= 80
@@ -2845,6 +2867,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                     >
                                       {isL2BlockedByEmptyL1
                                         ? "กรุณาวางงานชั้น 1 (L1) ก่อน"
+                                        : targetIsOverflow
+                                        ? `ไม่จำกัดความยาว (ขยายแคร่เป็น ${(
+                                            card.validation.nextUsedWidthMm / 1000
+                                          ).toFixed(2)} ม.)`
                                         : overLimit
                                         ? `เกิน ${card.validation.overflowMm.toLocaleString()} มม.`
                                         : `เหลือ ${card.validation.nextRemainingWidthMm.toLocaleString()} มม.`}
@@ -3004,7 +3030,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             }`}
                           >
                             {slotIsOverflow
-                              ? "แคร่เสริมชั่วคราว (OV · วางพื้นชั้นเดียว)"
+                              ? "แคร่เสริมชั่วคราว (OV)"
                               : slotIsCradle
                               ? "แคร่เหล็กฐานสามเหลี่ยม (ขา 2 ม.)"
                               : layerObj.layer === 2
@@ -3016,7 +3042,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               layerObj.status
                             )}`}
                           >
-                            {layerObj.utilizationPercent}%
+                            {slotIsOverflow
+                              ? `${(layerObj.usedWidthMm / 1000).toFixed(2)} ม.`
+                              : `${layerObj.utilizationPercent}%`}
                           </span>
                         </div>
                         <button
@@ -3030,7 +3058,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             });
                           }}
                           disabled={
-                            layerObj.remainingWidthMm <= 0 ||
+                            (!slotIsOverflow &&
+                              layerObj.remainingWidthMm <= 0) ||
                             isL2BlockedByEmptyL1
                           }
                           title={
@@ -3053,24 +3082,46 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                       {/* Compact Width Capacity Bar */}
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] font-mono tabular-nums">
+                        <div className="flex justify-between gap-2 text-[11px] font-mono tabular-nums">
                           <span className="text-[#4a5568] dark:text-slate-300 font-semibold">
                             หน้ากว้างสะสม:{" "}
                             <strong className="text-[#1d2d3e] dark:text-white">
                               {layerObj.usedWidthMm.toLocaleString()}
-                            </strong>{" "}
-                            / {MAX_BASKET_WIDTH_MM.toLocaleString()} มม.
+                            </strong>
+                            {slotIsOverflow
+                              ? ` มม. (${(layerObj.usedWidthMm / 1000).toFixed(2)} ม.)`
+                              : ` / ${MAX_BASKET_WIDTH_MM.toLocaleString()} มม.`}
                           </span>
-                          <span className="text-[#107e3e] dark:text-emerald-300 font-bold">
-                            เหลือ {layerObj.remainingWidthMm.toLocaleString()} มม.
+                          <span
+                            className={`font-bold ${
+                              slotIsOverflow
+                                ? "text-amber-700 dark:text-amber-300 font-sans"
+                                : "text-[#107e3e] dark:text-emerald-300"
+                            }`}
+                          >
+                            {slotIsOverflow
+                              ? "ไม่จำกัดความยาว"
+                              : `เหลือ ${layerObj.remainingWidthMm.toLocaleString()} มม.`}
                           </span>
                         </div>
                         <div className="h-2 rounded-[2px] bg-[#e5eaee] dark:bg-slate-800 overflow-hidden">
                           <div
-                            className={`h-full transition-all ${getStatusBarColor(
-                              layerObj.status
-                            )}`}
-                            style={{ width: `${layerObj.utilizationPercent}%` }}
+                            className={`h-full transition-all ${
+                              slotIsOverflow
+                                ? layerObj.coils.length > 0
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
+                                : getStatusBarColor(layerObj.status)
+                            }`}
+                            style={{
+                              width: `${
+                                slotIsOverflow
+                                  ? layerObj.coils.length > 0
+                                    ? 100
+                                    : 0
+                                  : layerObj.utilizationPercent
+                              }%`,
+                            }}
                           />
                         </div>
                       </div>
@@ -3086,6 +3137,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         >
                           {isL2BlockedByEmptyL1
                             ? "ห้ามวางงานบนชั้น 2 (L2) เนื่องจากชั้นล่าง (L1) ยังเป็นตะกร้าเปล่า"
+                            : slotIsOverflow
+                            ? "ว่าง — ไม่จำกัดความยาว (ความยาวแคร่ขยายตามหน้ากว้างจริง)"
                             : "ว่าง — รองรับได้สูงสุด 2,000 มม."}
                         </div>
                       ) : (

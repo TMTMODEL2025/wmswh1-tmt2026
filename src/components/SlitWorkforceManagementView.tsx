@@ -21,6 +21,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
+  CalendarClock,
+  RefreshCw,
   BarChart3,
 } from "lucide-react";
 import { SlitWorkforceInfographicReport } from "./SlitWorkforceInfographicReport";
@@ -42,14 +44,21 @@ import {
 } from "../services/slitWorkforceService";
 import {
   addDaysToYmd,
-  DayKey,
-  DailyShiftValue,
+  fetchWeeklyShiftSchedule,
   getWeekStartYmd,
   loadCachedWeeklyShiftSchedule,
   parseLocalYmd,
   subscribeWeeklyShiftSchedule,
   WeeklyShiftScheduleDoc,
 } from "../services/weeklyShiftScheduleService";
+import {
+  AdminResolvedShiftSource,
+  AdminResolvedShiftState,
+  AdminResolvedShiftValue,
+  buildNormalizedWeeklyShiftMap,
+  resolveAdminShiftForDate,
+  resolveEffectiveSlitRowShift,
+} from "../utils/slitAdminShiftSync";
 import type { Employee } from "../types/officer";
 import { isMhDepartment } from "../data/officerData";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
@@ -57,6 +66,7 @@ import { compareEmployeesByPosition } from "../utils/positionOrder";
 interface SlitWorkforceManagementViewProps {
   isThai?: boolean;
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
+  onNavigateToAdminShiftSchedule?: () => void;
 }
 
 const FIORI_PANEL =
@@ -368,7 +378,6 @@ const DUTY_PRESET_OPTIONS_EN = [
   "Shift Supervisor / Coordination",
 ];
 
-const DAY_INDEX_TO_KEY: DayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const THAI_DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
 function getLocalTodayYMD(): string {
@@ -381,11 +390,6 @@ function getLocalTodayYMD(): string {
 function getDefaultShift(): SlitWorkforceShift {
   const h = new Date().getHours();
   return h >= 8 && h < 20 ? "day" : "night";
-}
-
-function getDayKeyForYmd(ymd: string): DayKey {
-  const d = parseLocalYmd(ymd);
-  return DAY_INDEX_TO_KEY[d.getDay()] || "mon";
 }
 
 function formatThaiDateLabel(ymd: string): string {
@@ -456,11 +460,6 @@ function buildDeterministicAssignmentId(workingDate: string, employeeId: string)
   return `SLIT_WF_${safeDate}_${safeEmp}`.slice(0, 128);
 }
 
-type ResolvedShiftState = {
-  shift: SlitWorkforceShift | "off" | "unassigned";
-  source: "weekly_schedule" | "employee_profile" | "assignment" | "none";
-};
-
 interface UnifiedWorkforceRow {
   rowKey: string;
   employee?: Employee;
@@ -468,15 +467,18 @@ interface UnifiedWorkforceRow {
   employeeName: string;
   department: string;
   photoUrl?: string;
-  scheduledShift: ResolvedShiftState;
+  scheduledShift: AdminResolvedShiftState;
   assignment?: SlitWorkforceAssignment;
-  effectiveShift: SlitWorkforceShift | "off" | "unassigned";
+  effectiveShift: AdminResolvedShiftValue;
+  effectiveShiftSource: AdminResolvedShiftSource;
+  isSavedShiftOutOfSync: boolean;
   isExtraAssignmentOnly: boolean;
 }
 
 export function SlitWorkforceManagementView({
   isThai = true,
   onLogTransaction,
+  onNavigateToAdminShiftSchedule,
 }: SlitWorkforceManagementViewProps) {
   const todayYmd = useMemo(() => getLocalTodayYMD(), []);
 
@@ -488,8 +490,11 @@ export function SlitWorkforceManagementView({
   const [weeklySchedule, setWeeklySchedule] = useState<WeeklyShiftScheduleDoc | null>(() =>
     loadCachedWeeklyShiftSchedule(getWeekStartYmd(todayYmd))
   );
+  const [modalWeeklySchedule, setModalWeeklySchedule] =
+    useState<WeeklyShiftScheduleDoc | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isSyncingShifts, setIsSyncingShifts] = useState<boolean>(false);
   const [savingRowKeys, setSavingRowKeys] = useState<Record<string, boolean>>({});
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [inlineFeedback, setInlineFeedback] = useState<string>("");
@@ -497,7 +502,7 @@ export function SlitWorkforceManagementView({
 
   // Filter states
   const [departmentScope, setDepartmentScope] = useState<string>("film_slit");
-  const [filterShift, setFilterShift] = useState<"all" | SlitWorkforceShift>("all");
+  const [filterShift, setFilterShift] = useState<"all" | AdminResolvedShiftValue>("all");
   const [filterMachineGroup, setFilterMachineGroup] = useState<
     "all" | SlitWorkforceMachineGroup
   >("all");
@@ -528,7 +533,10 @@ export function SlitWorkforceManagementView({
   const [formError, setFormError] = useState<string | null>(null);
 
   const selectedWeekStart = useMemo(() => getWeekStartYmd(selectedDate), [selectedDate]);
-  const selectedDayKey = useMemo(() => getDayKeyForYmd(selectedDate), [selectedDate]);
+  const formWeekStart = useMemo(
+    () => getWeekStartYmd(formWorkingDate || selectedDate),
+    [formWorkingDate, selectedDate]
+  );
 
   useEffect(() => {
     const unsubWorkforce = subscribeSlitWorkforceAssignments(
@@ -549,7 +557,7 @@ export function SlitWorkforceManagementView({
     };
   }, []);
 
-  // Subscribe to Weekly Shift Schedule for the selected date's week
+  // Subscribe to Admin Weekly Shift Schedule for the selected date's week
   useEffect(() => {
     const cached = loadCachedWeeklyShiftSchedule(selectedWeekStart);
     setWeeklySchedule(cached);
@@ -558,6 +566,23 @@ export function SlitWorkforceManagementView({
     });
     return () => unsubWeek();
   }, [selectedWeekStart]);
+
+  // Keep modal's shift preview synced with Admin schedule even when editing a different week
+  useEffect(() => {
+    if (!isFormOpen) return;
+    if (formWeekStart === selectedWeekStart) {
+      setModalWeeklySchedule(weeklySchedule);
+      return;
+    }
+    let cancelled = false;
+    setModalWeeklySchedule(loadCachedWeeklyShiftSchedule(formWeekStart));
+    void fetchWeeklyShiftSchedule(formWeekStart).then((doc) => {
+      if (!cancelled) setModalWeeklySchedule(doc);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isFormOpen, formWeekStart, selectedWeekStart, weeklySchedule]);
 
   useEffect(() => {
     if (!inlineFeedback) return;
@@ -591,35 +616,60 @@ export function SlitWorkforceManagementView({
     return map;
   }, [employees]);
 
-  const resolveScheduledShiftForEmployee = useCallback(
-    (emp: Employee | undefined): ResolvedShiftState => {
-      if (!emp) return { shift: "unassigned", source: "none" };
-      const empKey = emp.employeeId.trim();
-      const weekEntry =
-        weeklySchedule?.entries?.[empKey] ||
-        weeklySchedule?.entries?.[empKey.toUpperCase()];
-
-      if (weekEntry) {
-        const dayVal: DailyShiftValue | undefined = weekEntry.days?.[selectedDayKey];
-        if (dayVal === "day" || dayVal === "night") {
-          return { shift: dayVal, source: "weekly_schedule" };
-        }
-        if (dayVal === "off") {
-          return { shift: "off", source: "weekly_schedule" };
-        }
-        if (weekEntry.shift === "day" || weekEntry.shift === "night") {
-          return { shift: weekEntry.shift, source: "weekly_schedule" };
-        }
-      }
-
-      if (emp.workShift === "day" || emp.workShift === "night") {
-        return { shift: emp.workShift, source: "employee_profile" };
-      }
-
-      return { shift: "unassigned", source: "none" };
-    },
-    [weeklySchedule, selectedDayKey]
+  const normalizedWeeklyShiftMap = useMemo(
+    () => buildNormalizedWeeklyShiftMap(weeklySchedule),
+    [weeklySchedule]
   );
+
+  const resolveScheduledShiftForEmployee = useCallback(
+    (
+      emp: Employee | undefined,
+      fallbackEmployeeId?: string
+    ): AdminResolvedShiftState => {
+      return resolveAdminShiftForDate({
+        employee: emp,
+        fallbackEmployeeId,
+        selectedDate,
+        todayYmd,
+        weeklySchedule,
+        normalizedEntriesMap: normalizedWeeklyShiftMap,
+      });
+    },
+    [selectedDate, todayYmd, weeklySchedule, normalizedWeeklyShiftMap]
+  );
+
+  // Resolve Admin shift for the currently selected employee & date inside the modal
+  const modalSelectedDirectoryEmployee = useMemo(() => {
+    if (formEmployeeMode !== "directory" || !formSelectedEmpId) return undefined;
+    return activeEmployees.find((e) => e.employeeId === formSelectedEmpId);
+  }, [formEmployeeMode, formSelectedEmpId, activeEmployees]);
+
+  const modalAdminShift = useMemo<AdminResolvedShiftState>(() => {
+    if (formEmployeeMode !== "directory") {
+      return { shift: formShift, source: "custom_assignment" };
+    }
+    const activeWeekDoc =
+      formWeekStart === selectedWeekStart ? weeklySchedule : modalWeeklySchedule;
+    return resolveAdminShiftForDate({
+      employee: modalSelectedDirectoryEmployee,
+      fallbackEmployeeId: formSelectedEmpId,
+      selectedDate: formWorkingDate || selectedDate,
+      todayYmd,
+      weeklySchedule: activeWeekDoc,
+    });
+  }, [
+    formEmployeeMode,
+    formShift,
+    formWeekStart,
+    selectedWeekStart,
+    weeklySchedule,
+    modalWeeklySchedule,
+    modalSelectedDirectoryEmployee,
+    formSelectedEmpId,
+    formWorkingDate,
+    selectedDate,
+    todayYmd,
+  ]);
 
   // Scoped employees displayed directly in the table based on departmentScope
   const scopedRosterEmployees = useMemo(() => {
@@ -635,7 +685,7 @@ export function SlitWorkforceManagementView({
     return assignments.filter((a) => a.workingDate === selectedDate);
   }, [assignments, selectedDate]);
 
-  // Build unified rows: every Film/Slit employee appears directly, merged with their shift schedule + saved assignment for selectedDate
+  // Build unified rows: every Film/Slit employee appears directly, with shift strictly synced from Admin (งานบริหารและกำลังพล -> จัดตารางกะทำงาน)
   const unifiedRows = useMemo<UnifiedWorkforceRow[]>(() => {
     const matchedAssignmentIds = new Set<string>();
     const rows: UnifiedWorkforceRow[] = [];
@@ -650,12 +700,11 @@ export function SlitWorkforceManagementView({
       if (matched) matchedAssignmentIds.add(matched.id);
 
       const scheduled = resolveScheduledShiftForEmployee(emp);
-      const effectiveShift: SlitWorkforceShift | "off" | "unassigned" =
-        scheduled.source === "weekly_schedule"
-          ? scheduled.shift
-          : matched?.shift
-          ? matched.shift
-          : scheduled.shift;
+      const resolvedRowShift = resolveEffectiveSlitRowShift({
+        adminScheduled: scheduled,
+        assignment: matched,
+        hasDirectoryEmployee: true,
+      });
 
       rows.push({
         rowKey: `EMP_${empIdUpper}`,
@@ -666,7 +715,9 @@ export function SlitWorkforceManagementView({
         photoUrl: emp.photoUrl,
         scheduledShift: scheduled,
         assignment: matched,
-        effectiveShift,
+        effectiveShift: resolvedRowShift.effectiveShift,
+        effectiveShiftSource: resolvedRowShift.effectiveSource,
+        isSavedShiftOutOfSync: resolvedRowShift.isSavedShiftOutOfSync,
         isExtraAssignmentOnly: false,
       });
     });
@@ -677,6 +728,12 @@ export function SlitWorkforceManagementView({
       const empMatch = a.employeeId
         ? employeeLookupById.get(a.employeeId.trim().toUpperCase())
         : undefined;
+      const scheduled = resolveScheduledShiftForEmployee(empMatch, a.employeeId);
+      const resolvedRowShift = resolveEffectiveSlitRowShift({
+        adminScheduled: scheduled,
+        assignment: a,
+        hasDirectoryEmployee: Boolean(empMatch),
+      });
       rows.push({
         rowKey: `ASN_${a.id}`,
         employee: empMatch,
@@ -684,15 +741,17 @@ export function SlitWorkforceManagementView({
         employeeName: a.employeeName,
         department: a.department || empMatch?.department?.trim() || "มอบหมายเพิ่มเติม",
         photoUrl: empMatch?.photoUrl,
-        scheduledShift: { shift: a.shift, source: "assignment" },
+        scheduledShift: scheduled,
         assignment: a,
-        effectiveShift: a.shift,
+        effectiveShift: resolvedRowShift.effectiveShift,
+        effectiveShiftSource: resolvedRowShift.effectiveSource,
+        isSavedShiftOutOfSync: resolvedRowShift.isSavedShiftOutOfSync,
         isExtraAssignmentOnly: true,
       });
     });
 
     // Sort: Day shift first, then Night shift, then Unassigned, then Off; within each by standard position hierarchy
-    const shiftRank = (s: SlitWorkforceShift | "off" | "unassigned") =>
+    const shiftRank = (s: AdminResolvedShiftValue) =>
       s === "day" ? 0 : s === "night" ? 1 : s === "unassigned" ? 2 : 3;
 
     return rows.sort((a, b) => {
@@ -708,6 +767,22 @@ export function SlitWorkforceManagementView({
     resolveScheduledShiftForEmployee,
     employeeLookupById,
   ]);
+
+  const adminShiftSummary = useMemo(() => {
+    let day = 0;
+    let night = 0;
+    let off = 0;
+    let unassigned = 0;
+    const outOfSyncRows: UnifiedWorkforceRow[] = [];
+    unifiedRows.forEach((row) => {
+      if (row.effectiveShift === "day") day += 1;
+      else if (row.effectiveShift === "night") night += 1;
+      else if (row.effectiveShift === "off") off += 1;
+      else unassigned += 1;
+      if (row.isSavedShiftOutOfSync) outOfSyncRows.push(row);
+    });
+    return { day, night, off, unassigned, outOfSyncRows };
+  }, [unifiedRows]);
 
   const dutyOptions = isThai ? DUTY_PRESET_OPTIONS_TH : DUTY_PRESET_OPTIONS_EN;
 
@@ -840,13 +915,20 @@ export function SlitWorkforceManagementView({
       patch.machines !== undefined ? patch.machines : existing?.machines || []
     );
 
+    const adminSyncedShift: SlitWorkforceShift | undefined =
+      row.effectiveShift === "night"
+        ? "night"
+        : row.effectiveShift === "day"
+        ? "day"
+        : undefined;
+
     const payload: SlitWorkforceAssignment = {
       id: docId,
       workingDate: selectedDate,
       employeeId: row.employeeId || undefined,
       employeeName: row.employeeName,
       department: row.department || undefined,
-      shift: patch.shift ?? existing?.shift ?? fallbackShift,
+      shift: patch.shift ?? adminSyncedShift ?? existing?.shift ?? fallbackShift,
       area: patch.area !== undefined ? patch.area || "-" : existing?.area || "-",
       machineGroup: primaryGroup,
       machineGroups: resolvedGroups,
@@ -877,6 +959,47 @@ export function SlitWorkforceManagementView({
       });
     } finally {
       setSavingRowKeys((prev) => ({ ...prev, [row.rowKey]: false }));
+    }
+  };
+
+  // Batch sync saved slit_workforce_assignments docs whose stored shift differs from Admin's schedule
+  const handleSyncOutOfSyncShifts = async () => {
+    const targets = adminShiftSummary.outOfSyncRows;
+    if (targets.length === 0) return;
+    setIsSyncingShifts(true);
+    try {
+      const nowIso = new Date().toISOString();
+      await Promise.all(
+        targets.map((row) => {
+          if (!row.assignment) return Promise.resolve();
+          const nextShift: SlitWorkforceShift =
+            row.effectiveShift === "night" ? "night" : "day";
+          return saveSlitWorkforceAssignment({
+            ...row.assignment,
+            shift: nextShift,
+            updatedAt: nowIso,
+          });
+        })
+      );
+      setInlineFeedback(
+        isThai
+          ? `อัปเดตกะทำงานตามตารางกะ Admin เรียบร้อย (${targets.length} คน)`
+          : `Synced ${targets.length} shifts with Admin schedule`
+      );
+      onLogTransaction?.(
+        `ซิงก์กะทำงานกำลังพลสลิต/ฟิล์มตามตารางกะ Admin จำนวน ${targets.length} คน`,
+        selectedDate,
+        "Completed"
+      );
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        icon: "error",
+        title: isThai ? "ซิงก์กะไม่สำเร็จ" : "Shift Sync Failed",
+        text: isThai ? "กรุณาลองใหม่อีกครั้ง" : "Please try again.",
+      });
+    } finally {
+      setIsSyncingShifts(false);
     }
   };
 
@@ -949,7 +1072,7 @@ export function SlitWorkforceManagementView({
       setFormShift(
         resolved.shift === "day" || resolved.shift === "night"
           ? resolved.shift
-          : filterShift !== "all"
+          : filterShift === "day" || filterShift === "night"
           ? filterShift
           : getDefaultShift()
       );
@@ -959,7 +1082,9 @@ export function SlitWorkforceManagementView({
       setFormEmployeeMode("custom");
       setFormSelectedEmpId("");
       setFormDepartment("ส่วนงานฟิล์ม");
-      setFormShift(filterShift !== "all" ? filterShift : getDefaultShift());
+      setFormShift(
+        filterShift === "day" || filterShift === "night" ? filterShift : getDefaultShift()
+      );
       setFormCustomEmpName("");
       setFormCustomEmpId("");
     }
@@ -1233,13 +1358,19 @@ export function SlitWorkforceManagementView({
         ? buildDeterministicAssignmentId(targetDate, resolvedEmpId)
         : `SLIT_WF_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`);
 
+    const resolvedPersistShift: SlitWorkforceShift =
+      formEmployeeMode === "directory" &&
+      (modalAdminShift.shift === "day" || modalAdminShift.shift === "night")
+        ? modalAdminShift.shift
+        : formShift;
+
     const payload: SlitWorkforceAssignment = {
       id: docId,
       workingDate: targetDate,
       employeeId: resolvedEmpId || undefined,
       employeeName: resolvedEmpName,
       department: resolvedDept || undefined,
-      shift: formShift,
+      shift: resolvedPersistShift,
       area: resolvedArea,
       machineGroup: finalMachineGroups[0] || "TM",
       machineGroups: finalMachineGroups.length > 0 ? finalMachineGroups : ["TM"],
@@ -1684,13 +1815,35 @@ export function SlitWorkforceManagementView({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Shift Filter Segmented Control */}
-            <div className="inline-flex h-[30px] items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5">
+            {/* Shift Filter Segmented Control (Synced with Admin Shift Schedule) */}
+            <div className="inline-flex h-[30px] items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5 overflow-x-auto">
               {(
                 [
-                  { key: "all", label: isThai ? "ทุกกะ" : "All Shifts" },
-                  { key: "day", label: isThai ? "กะเช้า" : "Day" },
-                  { key: "night", label: isThai ? "กะดึก" : "Night" },
+                  { key: "all", label: isThai ? "ทุกกะ" : "All" },
+                  {
+                    key: "day",
+                    label: isThai
+                      ? `กะเช้า (${adminShiftSummary.day})`
+                      : `Day (${adminShiftSummary.day})`,
+                  },
+                  {
+                    key: "night",
+                    label: isThai
+                      ? `กะดึก (${adminShiftSummary.night})`
+                      : `Night (${adminShiftSummary.night})`,
+                  },
+                  {
+                    key: "off",
+                    label: isThai
+                      ? `วันหยุด (${adminShiftSummary.off})`
+                      : `Off (${adminShiftSummary.off})`,
+                  },
+                  {
+                    key: "unassigned",
+                    label: isThai
+                      ? `ยังไม่จัดกะ (${adminShiftSummary.unassigned})`
+                      : `Unassigned (${adminShiftSummary.unassigned})`,
+                  },
                 ] as const
               ).map((tab) => {
                 const active = filterShift === tab.key;
@@ -1781,19 +1934,52 @@ export function SlitWorkforceManagementView({
             </div>
           </div>
 
-          {/* Active Date & Live Save Feedback Bar */}
+          {/* Active Date & Admin Shift Sync Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#556b82] dark:text-slate-400">
-            <span>
-              {formatThaiDateLabel(selectedDate)}
-              {" · "}
-              {weeklySchedule
-                ? isThai
-                  ? "ซิงก์กะทำงานจากตารางจัดกะรายสัปดาห์แล้ว"
-                  : "Synced with Weekly Shift Schedule"
-                : isThai
-                ? "ใช้ข้อมูลกะจากทะเบียนพนักงาน"
-                : "Using shift from employee roster"}
-            </span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-semibold text-[#1d2d3e] dark:text-slate-200">
+                {formatThaiDateLabel(selectedDate)}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 text-[#075985] dark:text-[#38bdf8] font-medium">
+                <CalendarClock size={12} className="shrink-0" />
+                <span>
+                  {isThai
+                    ? "กะทำงานแสดงตามการจัดกะของส่วนงาน งานบริหารและกำลังพล (Admin)"
+                    : "Shift schedule synced from Admin & Workforce"}
+                </span>
+              </span>
+              {adminShiftSummary.outOfSyncRows.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isSyncingShifts}
+                  onClick={handleSyncOutOfSyncShifts}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                  title={
+                    isThai
+                      ? "อัปเดตข้อมูลกะในรายการมอบหมายให้ตรงกับตารางกะของส่วนงาน Admin"
+                      : "Update stored assignment shifts to match Admin schedule"
+                  }
+                >
+                  <RefreshCw size={11} className={isSyncingShifts ? "animate-spin" : ""} />
+                  <span>
+                    {isThai
+                      ? `อัปเดตกะให้ตรง Admin (${adminShiftSummary.outOfSyncRows.length} คน)`
+                      : `Sync ${adminShiftSummary.outOfSyncRows.length} Shifts`}
+                  </span>
+                </button>
+              )}
+              {onNavigateToAdminShiftSchedule && (
+                <button
+                  type="button"
+                  onClick={onNavigateToAdminShiftSchedule}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                >
+                  <CalendarClock size={11} />
+                  <span>{isThai ? "ไปจัดตารางกะ (Admin)" : "Open Admin Shift Schedule"}</span>
+                </button>
+              )}
+            </div>
             {inlineFeedback && (
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                 {inlineFeedback}
@@ -1807,23 +1993,23 @@ export function SlitWorkforceManagementView({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300">
-                <th className="!py-2 !px-2.5 whitespace-nowrap w-9">#</th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[175px]">
+                <th className="!py-2 !px-2 whitespace-nowrap w-8">#</th>
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[165px]">
                   {isThai ? "พนักงาน" : "Employee"}
                 </th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[120px]">
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[72px]">
                   {isThai ? "ส่วนงาน" : "Section"}
                 </th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[115px]">
-                  {isThai ? "กะทำงาน" : "Shift"}
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[122px]">
+                  {isThai ? "กะทำงาน (Admin)" : "Shift (Admin)"}
                 </th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[155px]">
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[125px]">
                   {isThai ? "พื้นที่ / อาคาร" : "Area / Building"}
                 </th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[195px]">
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[180px]">
                   {isThai ? "เครื่องจักร (TM / CF / ML / ZF)" : "Machine"}
                 </th>
-                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[195px]">
+                <th className="!py-2 !px-2 whitespace-nowrap min-w-[160px]">
                   {isThai ? "หน้าที่รับผิดชอบ" : "Duty"}
                 </th>
                 <th className="!py-2 !px-2.5 whitespace-nowrap">
@@ -1953,7 +2139,7 @@ export function SlitWorkforceManagementView({
                         </div>
                       </td>
 
-                      {/* Shift (Auto-pulled from Shift Schedule + Inline Override if Unassigned) */}
+                      {/* Shift (Strictly synced from Admin -> จัดตารางกะทำงาน) */}
                       <td className="!py-1.5 !px-2.5 whitespace-nowrap">
                         {row.effectiveShift === "day" ? (
                           <div>
@@ -1963,6 +2149,19 @@ export function SlitWorkforceManagementView({
                             </div>
                             <div className="text-[10.5px] font-mono tabular-nums text-[#556b82] dark:text-slate-400 leading-tight">
                               08:00 - 20:00
+                            </div>
+                            <div className="text-[10px] text-[#64748b] dark:text-slate-400 leading-tight mt-0.5">
+                              {row.effectiveShiftSource === "admin_weekly"
+                                ? isThai
+                                  ? "จากจัดตารางกะ Admin"
+                                  : "Admin Weekly Schedule"
+                                : row.effectiveShiftSource === "admin_profile_fallback"
+                                ? isThai
+                                  ? "จากกะหลัก Admin"
+                                  : "Admin Default Shift"
+                                : isThai
+                                ? "กำหนดเอง (นอกทะเบียน)"
+                                : "Custom Entry"}
                             </div>
                           </div>
                         ) : row.effectiveShift === "night" ? (
@@ -1974,43 +2173,37 @@ export function SlitWorkforceManagementView({
                             <div className="text-[10.5px] font-mono tabular-nums text-[#556b82] dark:text-slate-400 leading-tight">
                               20:00 - 08:00
                             </div>
+                            <div className="text-[10px] text-[#64748b] dark:text-slate-400 leading-tight mt-0.5">
+                              {row.effectiveShiftSource === "admin_weekly"
+                                ? isThai
+                                  ? "จากจัดตารางกะ Admin"
+                                  : "Admin Weekly Schedule"
+                                : row.effectiveShiftSource === "admin_profile_fallback"
+                                ? isThai
+                                  ? "จากกะหลัก Admin"
+                                  : "Admin Default Shift"
+                                : isThai
+                                ? "กำหนดเอง (นอกทะเบียน)"
+                                : "Custom Entry"}
+                            </div>
                           </div>
                         ) : row.effectiveShift === "off" ? (
-                          <div className="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500">
-                            {isThai ? "วันหยุด (ตารางกะ)" : "Day Off"}
+                          <div>
+                            <div className="text-[11.5px] font-semibold text-amber-700 dark:text-amber-400 leading-tight">
+                              {isThai ? "วันหยุด" : "Day Off"}
+                            </div>
+                            <div className="text-[10px] text-[#64748b] dark:text-slate-400 leading-tight mt-0.5">
+                              {isThai ? "ตามตารางกะ Admin" : "Admin Schedule"}
+                            </div>
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={isRowSaving}
-                              onClick={() =>
-                                handleInlinePatchRow(
-                                  row,
-                                  { shift: "day" },
-                                  `กำหนดกะเช้า: ${row.employeeName}`
-                                )
-                              }
-                              className={FIORI_BTN_COMPACT_SECONDARY}
-                            >
-                              <Sun size={11} />
-                              <span>{isThai ? "เช้า" : "Day"}</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isRowSaving}
-                              onClick={() =>
-                                handleInlinePatchRow(
-                                  row,
-                                  { shift: "night" },
-                                  `กำหนดกะดึก: ${row.employeeName}`
-                                )
-                              }
-                              className={FIORI_BTN_COMPACT_SECONDARY}
-                            >
-                              <Moon size={11} />
-                              <span>{isThai ? "ดึก" : "Night"}</span>
-                            </button>
+                          <div>
+                            <div className="text-[11.5px] font-medium text-slate-400 dark:text-slate-500 leading-tight">
+                              {isThai ? "ยังไม่จัดกะ" : "Not Scheduled"}
+                            </div>
+                            <div className="text-[10px] text-slate-400/90 dark:text-slate-500 leading-tight mt-0.5">
+                              {isThai ? "รอจัดกะที่หน้า Admin" : "Set in Admin Shift"}
+                            </div>
                           </div>
                         )}
                       </td>
@@ -2028,7 +2221,7 @@ export function SlitWorkforceManagementView({
                             )
                           }
                           aria-label={`เลือกพื้นที่สำหรับ ${row.employeeName}`}
-                          className={`w-full min-w-[140px] ${FIORI_INLINE_SELECT}`}
+                          className={`w-full min-w-[120px] ${FIORI_INLINE_SELECT}`}
                         >
                           <option value="">
                             {isThai ? "— เลือกพื้นที่/อาคาร —" : "— Select Area —"}
@@ -2045,8 +2238,8 @@ export function SlitWorkforceManagementView({
                       </td>
 
                       {/* Machine Groups Multi-Select Inline Toggle (TM, CF, ML, ZF) + Selected Machines */}
-                      <td className="!py-1.5 !px-2.5">
-                        <div className="space-y-1 min-w-[195px]">
+                      <td className="!py-1.5 !px-2">
+                        <div className="space-y-1 min-w-[175px]">
                           <div className="inline-flex items-center gap-1">
                             {ALL_SLIT_MACHINE_GROUPS.map((grp) => {
                               const selected = currentGroups.includes(grp);
@@ -2147,7 +2340,7 @@ export function SlitWorkforceManagementView({
                             )
                           }
                           aria-label={`เลือกหน้าที่สำหรับ ${row.employeeName}`}
-                          className={`w-full min-w-[185px] ${FIORI_INLINE_SELECT}`}
+                          className={`w-full min-w-[155px] ${FIORI_INLINE_SELECT}`}
                         >
                           <option value="">
                             {isThai ? "— เลือกหน้าที่ —" : "— Select Duty —"}
@@ -2281,26 +2474,59 @@ export function SlitWorkforceManagementView({
 
                 <div>
                   <label className={FIORI_MODAL_LABEL}>
-                    {isThai ? "กะทำงาน" : "Shift"}
+                    {formEmployeeMode === "directory"
+                      ? isThai
+                        ? "กะทำงาน (ตามตารางกะ Admin)"
+                        : "Shift (Admin Schedule)"
+                      : isThai
+                      ? "กะทำงาน (พนักงานนอกทะเบียน)"
+                      : "Shift (Custom Worker)"}
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setFormShift("day")}
-                      className={formShift === "day" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                    >
-                      <Sun size={13} />
-                      <span>{isThai ? "กะเช้า (08-20)" : "Day (08-20)"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormShift("night")}
-                      className={formShift === "night" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                    >
-                      <Moon size={13} />
-                      <span>{isThai ? "กะดึก (20-08)" : "Night (20-08)"}</span>
-                    </button>
-                  </div>
+                  {formEmployeeMode === "directory" ? (
+                    <div className="flex h-[30px] items-center justify-between gap-2 rounded-[4px] border border-[#b9c9d2] bg-[#f7f9fb] px-2.5 text-[11.5px] font-semibold dark:border-[#1e3a5f] dark:bg-[#0a162b]">
+                      {modalAdminShift.shift === "day" ? (
+                        <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                          <Sun size={13} />
+                          <span>{isThai ? "กะเช้า (08:00 - 20:00)" : "Day (08:00 - 20:00)"}</span>
+                        </span>
+                      ) : modalAdminShift.shift === "night" ? (
+                        <span className="inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-400">
+                          <Moon size={13} />
+                          <span>{isThai ? "กะดึก (20:00 - 08:00)" : "Night (20:00 - 08:00)"}</span>
+                        </span>
+                      ) : modalAdminShift.shift === "off" ? (
+                        <span className="text-amber-700 dark:text-amber-400">
+                          {isThai ? "วันหยุด (ตามตารางกะ Admin)" : "Day Off (Admin Schedule)"}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {isThai ? "ยังไม่จัดกะในหน้า Admin" : "Not scheduled in Admin"}
+                        </span>
+                      )}
+                      <span className="text-[10px] font-medium text-[#556b82] dark:text-slate-400">
+                        Admin
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setFormShift("day")}
+                        className={formShift === "day" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                      >
+                        <Sun size={13} />
+                        <span>{isThai ? "กะเช้า (08-20)" : "Day (08-20)"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormShift("night")}
+                        className={formShift === "night" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                      >
+                        <Moon size={13} />
+                        <span>{isThai ? "กะดึก (20-08)" : "Night (20-08)"}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

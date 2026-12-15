@@ -10,6 +10,29 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidWarehouseStockChunk(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.bucketIndex is number && data.bucketIndex >= 0 && data.bucketIndex <= 64
+        && data.shardIndex is number && data.shardIndex >= 1 && data.shardIndex <= 99
+        && (!('itemCount' in data) || (data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 1000))
+        && (!('approxBytes' in data) || (data.approxBytes is number && data.approxBytes >= 0 && data.approxBytes <= 1048576))
+        && (!('items' in data) || (data.items is map && data.items.size() <= 500))
+        && (!('deletedIds' in data) || (data.deletedIds is map && data.deletedIds.size() <= 1000))
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidWarehouseDailyBucket(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.dateYmd is string && data.dateYmd.size() == 10
+        && data.monthKey is string && data.monthKey.size() == 7
+        && data.shardIndex is number && data.shardIndex >= 1 && data.shardIndex <= 99
+        && (!('itemCount' in data) || (data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 1000))
+        && (!('approxBytes' in data) || (data.approxBytes is number && data.approxBytes >= 0 && data.approxBytes <= 1048576))
+        && (!('items' in data) || (data.items is map && data.items.size() <= 500))
+        && (!('deletedIds' in data) || (data.deletedIds is map && data.deletedIds.size() <= 1000))
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     function isValidInboundRecord(data) {
       return data.id is string && data.id.size() <= 128
         && data.batch is string && data.batch.size() <= 32
@@ -56,7 +79,10 @@ service cloud.firestore {
 
     function isValidCoilLayout(data) {
       return data.id is string && data.id.size() <= 128
-        && data.bayCode is string && data.bayCode.size() <= 64;
+        && (
+          ('bayCode' in data && data.bayCode is string && data.bayCode.size() <= 64)
+          || ('machines' in data && data.machines is list && data.machines.size() <= 100)
+        );
     }
 
     function isValidCoilSapChunk(data) {
@@ -84,7 +110,10 @@ service cloud.firestore {
 
     function isValidRmLayout(data) {
       return data.id is string && data.id.size() <= 128
-        && data.bayCode is string && data.bayCode.size() <= 64;
+        && (
+          ('bayCode' in data && data.bayCode is string && data.bayCode.size() <= 64)
+          || ('machines' in data && data.machines is list && data.machines.size() <= 100)
+        );
     }
 
     function isValidRmSapChunk(data) {
@@ -565,6 +594,18 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    match /slit_inbound_buckets/{bucketId} {
+      allow read: if true;
+      allow create, update: if isValidId(bucketId) && isValidWarehouseDailyBucket(request.resource.data);
+      allow delete: if isValidId(bucketId);
+    }
+
+    match /slit_outbound_buckets/{bucketId} {
+      allow read: if true;
+      allow create, update: if isValidId(bucketId) && isValidWarehouseDailyBucket(request.resource.data);
+      allow delete: if isValidId(bucketId);
+    }
+
     match /slit_inbound/{recordId} {
       allow read: if true;
       allow create, update: if isValidId(recordId) && isValidInboundRecord(request.resource.data);
@@ -613,6 +654,18 @@ service cloud.firestore {
       allow delete: if isValidId(assignmentId);
     }
 
+    match /coil_stock_chunks/{chunkId} {
+      allow read: if true;
+      allow create, update: if isValidId(chunkId) && isValidWarehouseStockChunk(request.resource.data);
+      allow delete: if isValidId(chunkId);
+    }
+
+    match /coil_tx_buckets/{bucketId} {
+      allow read: if true;
+      allow create, update: if isValidId(bucketId) && isValidWarehouseDailyBucket(request.resource.data);
+      allow delete: if isValidId(bucketId);
+    }
+
     match /coil_stock/{recordId} {
       allow read: if true;
       allow create, update: if isValidId(recordId) && isValidCoilStock(request.resource.data);
@@ -641,6 +694,18 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(chunkId) && isValidCoilSapChunk(request.resource.data);
       allow delete: if isValidId(chunkId);
+    }
+
+    match /rm_stock_chunks/{chunkId} {
+      allow read: if true;
+      allow create, update: if isValidId(chunkId) && isValidWarehouseStockChunk(request.resource.data);
+      allow delete: if isValidId(chunkId);
+    }
+
+    match /rm_tx_buckets/{bucketId} {
+      allow read: if true;
+      allow create, update: if isValidId(bucketId) && isValidWarehouseDailyBucket(request.resource.data);
+      allow delete: if isValidId(bucketId);
     }
 
     match /rm_stock/{recordId} {
