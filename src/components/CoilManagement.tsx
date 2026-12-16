@@ -51,6 +51,8 @@ import {
   Truck,
   Send,
   Filter,
+  Settings2,
+  Pencil,
 } from "lucide-react";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { CoilWarehouse3DView } from "./coil3d/CoilWarehouse3DView";
@@ -116,6 +118,7 @@ import {
   DEFAULT_COIL_MACHINES,
   addCoilMachineToList,
   removeCoilMachineFromList,
+  renameCoilMachineInList,
   buildCoilMachineCategories,
 } from "../utils/coilMachineManager";
 
@@ -2019,11 +2022,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [stagingMachineId, setStagingMachineId] = useState<string>("CL01");
 
   // Dynamic Coil Machine Management State (Shared across จ่ายออก & เตรียมเบิก)
-  const [isAddCoilMachineOpen, setIsAddCoilMachineOpen] = useState<boolean>(false);
+  const [isManageMachinesMode, setIsManageMachinesMode] = useState<boolean>(false);
   const [newCoilMachineInput, setNewCoilMachineInput] = useState<string>("");
+  const [editingMachineId, setEditingMachineId] = useState<string | null>(null);
+  const [editMachineInput, setEditMachineInput] = useState<string>("");
   const [pendingDeleteMachineId, setPendingDeleteMachineId] = useState<string | null>(null);
   const [isSavingCoilMachines, setIsSavingCoilMachines] = useState<boolean>(false);
   const newCoilMachineInputRef = useRef<HTMLInputElement | null>(null);
+  const editMachineInputRef = useRef<HTMLInputElement | null>(null);
 
   const coilMachineCategories = useMemo(
     () => buildCoilMachineCategories(coilMachines, isThai),
@@ -2065,15 +2071,34 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     activeMachineCategory,
   ]);
 
-  const handleOpenAddCoilMachine = () => {
-    setPendingDeleteMachineId(null);
-    setIsAddCoilMachineOpen((prev) => {
+  const handleToggleManageMachinesMode = () => {
+    setIsManageMachinesMode((prev) => {
       const next = !prev;
-      if (next) {
+      setPendingDeleteMachineId(null);
+      setEditingMachineId(null);
+      setEditMachineInput("");
+      if (!next) {
+        setNewCoilMachineInput("");
+      } else {
         setTimeout(() => newCoilMachineInputRef.current?.focus(), 40);
       }
       return next;
     });
+  };
+
+  const handleStartRenameCoilMachine = (machineId: string) => {
+    setPendingDeleteMachineId(null);
+    if (editingMachineId === machineId) {
+      setEditingMachineId(null);
+      setEditMachineInput("");
+      return;
+    }
+    setEditingMachineId(machineId);
+    setEditMachineInput(machineId);
+    setTimeout(() => {
+      editMachineInputRef.current?.focus();
+      editMachineInputRef.current?.select();
+    }, 40);
   };
 
   const handleAddCoilMachine = async () => {
@@ -2100,8 +2125,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       setActiveMachineCategory("ALL");
       setSelectedMachineId(addedMachine);
       setNewCoilMachineInput("");
-      setIsAddCoilMachineOpen(false);
       setPendingDeleteMachineId(null);
+      setEditingMachineId(null);
       showToast(
         isThai
           ? `เพิ่มเครื่องจักร ${addedMachine} เรียบร้อยแล้ว`
@@ -2109,6 +2134,50 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
         "success"
       );
       onLogTransaction?.("เพิ่มเครื่องจักรเหล็กม้วน", addedMachine, "Completed");
+    } finally {
+      setIsSavingCoilMachines(false);
+    }
+  };
+
+  const handleConfirmRenameCoilMachine = async () => {
+    if (isSavingCoilMachines || !editingMachineId) return;
+    const result = renameCoilMachineInList(coilMachines, editingMachineId, editMachineInput);
+    if (result.error || !result.renamedTo) {
+      if (result.error === "unchanged") {
+        setEditingMachineId(null);
+        setEditMachineInput("");
+        return;
+      }
+      const errText =
+        result.error === "duplicate"
+          ? isThai
+            ? `มีชื่อเครื่อง "${editMachineInput.trim().toUpperCase()}" อยู่ในระบบแล้ว`
+            : `Machine "${editMachineInput.trim().toUpperCase()}" already exists`
+          : isThai
+          ? "กรุณาระบุชื่อเครื่องจักรใหม่ให้ถูกต้อง"
+          : "Please enter a valid new machine name";
+      showToast(errText, "warning");
+      return;
+    }
+
+    const fromName = result.renamedFrom || editingMachineId;
+    const toName = result.renamedTo;
+    setIsSavingCoilMachines(true);
+    try {
+      const saved = await saveCoilMachinesToCloud(result.nextList);
+      setCoilMachines(saved);
+      setEditingMachineId(null);
+      setEditMachineInput("");
+      if (selectedMachineId === fromName) {
+        setSelectedMachineId(toName);
+      }
+      showToast(
+        isThai
+          ? `เปลี่ยนชื่อเครื่อง ${fromName} เป็น ${toName} เรียบร้อยแล้ว`
+          : `Renamed machine ${fromName} to ${toName}`,
+        "success"
+      );
+      onLogTransaction?.("แก้ไขชื่อเครื่องจักรเหล็กม้วน", `${fromName} → ${toName}`, "Completed");
     } finally {
       setIsSavingCoilMachines(false);
     }
@@ -2134,6 +2203,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       const saved = await saveCoilMachinesToCloud(result.nextList);
       setCoilMachines(saved);
       setPendingDeleteMachineId(null);
+      if (editingMachineId === removedMachine) {
+        setEditingMachineId(null);
+        setEditMachineInput("");
+      }
       if (selectedMachineId === removedMachine) {
         setSelectedMachineId(saved[0] || DEFAULT_COIL_MACHINES[0]);
       }
@@ -2150,6 +2223,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   };
 
   const renderCoilMachineManageBars = (accent: "indigo" | "blue") => {
+    if (!isManageMachinesMode) return null;
+
     const pendingOrdersCount = pendingDeleteMachineId
       ? stagingOrders.filter((o) => o.machineId === pendingDeleteMachineId).length
       : 0;
@@ -2161,18 +2236,43 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       accent === "indigo"
         ? "bg-indigo-600 hover:bg-indigo-500"
         : "bg-blue-600 hover:bg-blue-500";
+    const panelAccentBorder =
+      accent === "indigo"
+        ? "border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/55 dark:bg-[#0c1930]"
+        : "border-blue-200 dark:border-blue-500/35 bg-blue-50/55 dark:bg-[#0c1930]";
+    const iconAccentClass =
+      accent === "indigo"
+        ? "text-indigo-600 dark:text-indigo-400"
+        : "text-blue-600 dark:text-blue-400";
 
     return (
-      <>
-        {isAddCoilMachineOpen && (
-          <div className="flex flex-wrap items-center gap-2 p-2 rounded-[5px] bg-[#f5f8fc] dark:bg-[#0c1930] border border-[#cbd7e4] dark:border-[#1e3a5f]">
-            <span className="text-[11px] font-bold text-[#1d2d3e] dark:text-slate-200 flex items-center gap-1 whitespace-nowrap">
-              <Plus size={12} className={accent === "indigo" ? "text-indigo-500" : "text-blue-500"} />
-              {isThai ? "เพิ่มชื่อเครื่องจักรใหม่:" : "Add New Machine:"}
-            </span>
+      <div className="space-y-2">
+        {/* Unified Manage Machines Toolbar: Mode Context + Inline Add Machine */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-[5px] border ${panelAccentBorder}`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Settings2 size={14} className={`${iconAccentClass} shrink-0`} />
+            <div className="min-w-0">
+              <div className="text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100 leading-tight">
+                {isThai ? "โหมดจัดการเครื่องจักร" : "Manage Machines Mode"}
+                <span className="ml-1.5 font-normal text-[11px] text-[#556b82] dark:text-slate-400">
+                  ({coilMachines.length} {isThai ? "เครื่อง" : "machines"})
+                </span>
+              </div>
+              <div className="text-[10.5px] text-[#556b82] dark:text-slate-400 leading-tight mt-0.5">
+                {isThai
+                  ? "เพิ่มชื่อเครื่องใหม่ด้านขวา หรือกดปุ่ม แก้ไข / ลบ บนการ์ดเครื่องจักรด้านล่าง"
+                  : "Add a machine on the right, or use Edit / Delete actions on any card below"}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               ref={newCoilMachineInputRef}
               type="text"
+              aria-label={isThai ? "ชื่อเครื่องจักรใหม่" : "New machine name"}
               value={newCoilMachineInput}
               onChange={(e) => setNewCoilMachineInput(e.target.value.toUpperCase())}
               onKeyDown={(e) => {
@@ -2180,38 +2280,81 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   e.preventDefault();
                   void handleAddCoilMachine();
                 } else if (e.key === "Escape") {
-                  setIsAddCoilMachineOpen(false);
                   setNewCoilMachineInput("");
                 }
               }}
               maxLength={16}
-              placeholder={isThai ? "เช่น CL07, SM05, SL01" : "e.g. CL07, SM05, SL01"}
-              className={`h-[28px] w-48 sm:w-56 px-2.5 rounded-[4px] !text-[11.5px] font-mono font-semibold bg-white dark:bg-[#111e38] text-[#1d2d3e] dark:text-white border border-[#b9c9d2] dark:border-[#2a4a75] focus:outline-none focus:ring-2 ${focusBorderClass}`}
+              placeholder={isThai ? "เพิ่มชื่อเครื่อง เช่น CL07, SM05" : "Add machine e.g. CL07"}
+              className={`h-[28px] w-48 sm:w-52 px-2.5 rounded-[4px] !text-[11.5px] font-mono font-semibold bg-white dark:bg-[#111e38] text-[#1d2d3e] dark:text-white border border-[#b9c9d2] dark:border-[#2a4a75] focus:outline-none focus:ring-2 ${focusBorderClass}`}
             />
             <button
               type="button"
               disabled={isSavingCoilMachines}
               onClick={() => void handleAddCoilMachine()}
-              className={`h-[28px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none text-white flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 ${primaryBtnClass}`}
+              className={`h-[28px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none text-white flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap ${primaryBtnClass}`}
             >
-              {isSavingCoilMachines ? <Loader2 size={11} className="animate-spin" /> : <Check size={12} />}
-              <span>{isThai ? "บันทึกชื่อเครื่อง" : "Save Machine"}</span>
+              {isSavingCoilMachines ? <Loader2 size={11} className="animate-spin" /> : <Plus size={12} />}
+              <span>{isThai ? "เพิ่มเครื่อง" : "Add Machine"}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsAddCoilMachineOpen(false);
-                setNewCoilMachineInput("");
-              }}
-              className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 border border-[#d9e0e5] dark:border-[#1e3a5f] hover:bg-slate-100 dark:hover:bg-[#18294a] cursor-pointer transition-colors"
-            >
-              {isThai ? "ยกเลิก" : "Cancel"}
-            </button>
+          </div>
+        </div>
+
+        {/* Inline Rename Machine Bar */}
+        {editingMachineId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-[5px] bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/70">
+            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-amber-900 dark:text-amber-200">
+              <Pencil size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {isThai ? "แก้ไขชื่อเครื่องจักร" : "Rename machine"}{" "}
+                <strong className="font-mono font-bold">{editingMachineId}</strong>
+                {isThai ? " เป็น:" : " to:"}
+              </span>
+              <input
+                ref={editMachineInputRef}
+                type="text"
+                aria-label={isThai ? `แก้ไขชื่อเครื่อง ${editingMachineId}` : `Rename machine ${editingMachineId}`}
+                value={editMachineInput}
+                onChange={(e) => setEditMachineInput(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleConfirmRenameCoilMachine();
+                  } else if (e.key === "Escape") {
+                    setEditingMachineId(null);
+                    setEditMachineInput("");
+                  }
+                }}
+                maxLength={16}
+                className="h-[26px] w-40 px-2 rounded-[4px] !text-[11.5px] font-mono font-bold bg-white dark:bg-[#111e38] text-[#1d2d3e] dark:text-white border border-amber-400 dark:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingMachineId(null);
+                  setEditMachineInput("");
+                }}
+                className="h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border border-[#d9e0e5] dark:border-[#1e3a5f] hover:bg-slate-100 dark:hover:bg-[#18294a] cursor-pointer transition-colors"
+              >
+                {isThai ? "ยกเลิก" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={isSavingCoilMachines}
+                onClick={() => void handleConfirmRenameCoilMachine()}
+                className="h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                {isSavingCoilMachines ? <Loader2 size={11} className="animate-spin" /> : <Check size={12} />}
+                <span>{isThai ? "บันทึกชื่อใหม่" : "Save Name"}</span>
+              </button>
+            </div>
           </div>
         )}
 
+        {/* Inline Delete Confirmation Bar */}
         {pendingDeleteMachineId && (
-          <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-[5px] bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-800/70">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-[5px] bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-800/70">
             <div className="flex items-center gap-2 text-[11.5px] text-rose-800 dark:text-rose-200">
               <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
               <span>
@@ -2258,7 +2401,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             </div>
           </div>
         )}
-      </>
+      </div>
     );
   };
 
@@ -7161,15 +7304,24 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={handleOpenAddCoilMachine}
-                  className={`h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-                    isAddCoilMachineOpen
-                      ? "bg-indigo-600 text-white border-indigo-500"
-                      : "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-500/40 hover:bg-indigo-100 dark:hover:bg-indigo-500/25"
+                  onClick={handleToggleManageMachinesMode}
+                  aria-pressed={isManageMachinesMode}
+                  className={`h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                    isManageMachinesMode
+                      ? "bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-500 shadow-xs"
+                      : "bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#cbd7e4] dark:border-[#2a4a75] hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300"
                   }`}
                 >
-                  <Plus size={12} />
-                  <span>{isThai ? "เพิ่มเครื่อง" : "Add Machine"}</span>
+                  {isManageMachinesMode ? <Check size={12} /> : <Settings2 size={12} />}
+                  <span>
+                    {isManageMachinesMode
+                      ? isThai
+                        ? "เสร็จสิ้น"
+                        : "Done"
+                      : isThai
+                      ? "จัดการเครื่องจักร"
+                      : "Manage Machines"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -7183,7 +7335,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 coilMachines
               ).map((mId) => {
                 const isSelected = selectedMachineId === mId;
-                const isPendingDelete = pendingDeleteMachineId === mId;
+                const isEditing = isManageMachinesMode && editingMachineId === mId;
+                const isPendingDelete = isManageMachinesMode && pendingDeleteMachineId === mId;
                 const mOrders = stagingOrders.filter((o) => o.machineId === mId);
                 const sentOrdersCount = mOrders.filter((o) => o.sentToFloor).length;
                 const readyCount = mOrders.reduce(
@@ -7197,21 +7350,26 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 const totalCount = mOrders.reduce((acc, o) => acc + o.items.length, 0);
 
                 return (
-                  <div key={mId} className="relative group">
+                  <div
+                    key={mId}
+                    className={`rounded-[5px] border flex flex-col overflow-hidden transition-colors ${
+                      isPendingDelete
+                        ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 ring-1 ring-rose-500/40"
+                        : isEditing
+                        ? "bg-amber-50 dark:bg-amber-950/35 border-amber-500 ring-1 ring-amber-500/40"
+                        : isSelected
+                        ? "bg-indigo-600/15 dark:bg-indigo-500/20 border-indigo-500 ring-1 ring-indigo-500/30"
+                        : isManageMachinesMode
+                        ? "bg-white dark:bg-[#0c1930] border-dashed border-indigo-300 dark:border-indigo-500/50 hover:border-indigo-500"
+                        : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-indigo-400"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => setSelectedMachineId(mId)}
-                      className={`w-full h-full p-1.5 ${
-                        coilMachines.length > 1 ? "pr-5" : ""
-                      } rounded-[4px] border text-left transition-colors cursor-pointer ${
-                        isPendingDelete
-                          ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 ring-1 ring-rose-500/40"
-                          : isSelected
-                          ? "bg-indigo-600/15 dark:bg-indigo-500/20 border-indigo-500 ring-1 ring-indigo-500/30"
-                          : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-indigo-400"
-                      }`}
+                      className="w-full flex-1 p-1.5 text-left cursor-pointer"
                     >
-                      <div className="flex items-center gap-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
                         <span
                           className={`text-[11.5px] font-bold font-mono truncate ${
                             isSelected
@@ -7243,24 +7401,51 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           : "No Order"}
                       </div>
                     </button>
-                    {coilMachines.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
-                        title={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsAddCoilMachineOpen(false);
-                          setPendingDeleteMachineId((prev) => (prev === mId ? null : mId));
-                        }}
-                        className={`absolute top-1 right-1 w-4 h-4 rounded-[3px] flex items-center justify-center transition-colors cursor-pointer ${
-                          isPendingDelete
-                            ? "bg-rose-600 text-white"
-                            : "text-slate-400 hover:text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-900/50 dark:hover:text-rose-300 opacity-70 group-hover:opacity-100 focus:opacity-100"
-                        }`}
-                      >
-                        <X size={10} />
-                      </button>
+
+                    {isManageMachinesMode && (
+                      <div className="grid grid-cols-2 border-t border-[#e2e8f0] dark:border-[#1e3a5f] bg-white/80 dark:bg-[#091426]/80">
+                        <button
+                          type="button"
+                          aria-label={isThai ? `แก้ไขเครื่อง ${mId}` : `Rename machine ${mId}`}
+                          title={isThai ? `แก้ไขชื่อเครื่อง ${mId}` : `Rename machine ${mId}`}
+                          onClick={() => handleStartRenameCoilMachine(mId)}
+                          className={`h-[22px] flex items-center justify-center gap-1 !text-[10px] font-semibold border-r border-[#e2e8f0] dark:border-[#1e3a5f] transition-colors cursor-pointer ${
+                            isEditing
+                              ? "bg-amber-500 text-white"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-500/20 dark:hover:text-amber-300"
+                          }`}
+                        >
+                          <Pencil size={10} />
+                          <span>{isThai ? "แก้" : "Edit"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={coilMachines.length <= 1}
+                          aria-label={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
+                          title={
+                            coilMachines.length <= 1
+                              ? isThai
+                                ? "ต้องเหลืออย่างน้อย 1 เครื่อง"
+                                : "At least 1 machine required"
+                              : isThai
+                              ? `ลบเครื่อง ${mId}`
+                              : `Delete machine ${mId}`
+                          }
+                          onClick={() => {
+                            setEditingMachineId(null);
+                            setEditMachineInput("");
+                            setPendingDeleteMachineId((prev) => (prev === mId ? null : mId));
+                          }}
+                          className={`h-[22px] flex items-center justify-center gap-1 !text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                            isPendingDelete
+                              ? "bg-rose-600 text-white"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                          }`}
+                        >
+                          <Trash2 size={10} />
+                          <span>{isThai ? "ลบ" : "Del"}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 );
@@ -8049,18 +8234,27 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   })}
                 </div>
 
-                {/* Add Machine Toggle Button */}
+                {/* Manage Machines Toggle Button */}
                 <button
                   type="button"
-                  onClick={handleOpenAddCoilMachine}
-                  className={`h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-                    isAddCoilMachineOpen
-                      ? "bg-blue-600 text-white border-blue-500"
-                      : "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 hover:bg-blue-100 dark:hover:bg-blue-500/25"
+                  onClick={handleToggleManageMachinesMode}
+                  aria-pressed={isManageMachinesMode}
+                  className={`h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                    isManageMachinesMode
+                      ? "bg-blue-600 hover:bg-blue-500 text-white border-blue-500 shadow-xs"
+                      : "bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#cbd7e4] dark:border-[#2a4a75] hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-300"
                   }`}
                 >
-                  <Plus size={12} />
-                  <span>{isThai ? "เพิ่มเครื่อง" : "Add Machine"}</span>
+                  {isManageMachinesMode ? <Check size={12} /> : <Settings2 size={12} />}
+                  <span>
+                    {isManageMachinesMode
+                      ? isThai
+                        ? "เสร็จสิ้น"
+                        : "Done"
+                      : isThai
+                      ? "จัดการเครื่องจักร"
+                      : "Manage Machines"}
+                  </span>
                 </button>
 
                 {/* Emergency Pre-Staging Button (เบิกฉุกเฉินก่อนมี Order) */}
@@ -8109,7 +8303,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 coilMachines
               ).map((mId) => {
                 const isSelected = selectedMachineId === mId;
-                const isPendingDelete = pendingDeleteMachineId === mId;
+                const isEditing = isManageMachinesMode && editingMachineId === mId;
+                const isPendingDelete = isManageMachinesMode && pendingDeleteMachineId === mId;
                 const mOrders = stagingOrders.filter((o) => o.machineId === mId);
                 const pendingCount = mOrders.reduce(
                   (acc, o) => acc + o.items.filter((i) => i.status === "pending").length,
@@ -8123,21 +8318,26 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 );
 
                 return (
-                  <div key={mId} className="relative group">
+                  <div
+                    key={mId}
+                    className={`rounded-[5px] border flex flex-col overflow-hidden transition-colors ${
+                      isPendingDelete
+                        ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 ring-1 ring-rose-500/40"
+                        : isEditing
+                        ? "bg-amber-50 dark:bg-amber-950/35 border-amber-500 ring-1 ring-amber-500/40"
+                        : isSelected
+                        ? "bg-blue-600/15 dark:bg-blue-500/20 border-blue-500 ring-1 ring-blue-500/30"
+                        : isManageMachinesMode
+                        ? "bg-white dark:bg-[#0c1930] border-dashed border-blue-300 dark:border-blue-500/50 hover:border-blue-500"
+                        : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-blue-400"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => setSelectedMachineId(mId)}
-                      className={`w-full h-full p-1.5 ${
-                        coilMachines.length > 1 ? "pr-5" : ""
-                      } rounded-[4px] border text-left transition-colors cursor-pointer ${
-                        isPendingDelete
-                          ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 ring-1 ring-rose-500/40"
-                          : isSelected
-                          ? "bg-blue-600/15 dark:bg-blue-500/20 border-blue-500 ring-1 ring-blue-500/30"
-                          : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-blue-400"
-                      }`}
+                      className="w-full flex-1 p-1.5 text-left cursor-pointer"
                     >
-                      <div className="flex items-center gap-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
                         <span
                           className={`text-[11.5px] font-bold font-mono truncate ${
                             isSelected
@@ -8163,24 +8363,51 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           : "Empty"}
                       </div>
                     </button>
-                    {coilMachines.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
-                        title={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsAddCoilMachineOpen(false);
-                          setPendingDeleteMachineId((prev) => (prev === mId ? null : mId));
-                        }}
-                        className={`absolute top-1 right-1 w-4 h-4 rounded-[3px] flex items-center justify-center transition-colors cursor-pointer ${
-                          isPendingDelete
-                            ? "bg-rose-600 text-white"
-                            : "text-slate-400 hover:text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-900/50 dark:hover:text-rose-300 opacity-70 group-hover:opacity-100 focus:opacity-100"
-                        }`}
-                      >
-                        <X size={10} />
-                      </button>
+
+                    {isManageMachinesMode && (
+                      <div className="grid grid-cols-2 border-t border-[#e2e8f0] dark:border-[#1e3a5f] bg-white/80 dark:bg-[#091426]/80">
+                        <button
+                          type="button"
+                          aria-label={isThai ? `แก้ไขเครื่อง ${mId}` : `Rename machine ${mId}`}
+                          title={isThai ? `แก้ไขชื่อเครื่อง ${mId}` : `Rename machine ${mId}`}
+                          onClick={() => handleStartRenameCoilMachine(mId)}
+                          className={`h-[22px] flex items-center justify-center gap-1 !text-[10px] font-semibold border-r border-[#e2e8f0] dark:border-[#1e3a5f] transition-colors cursor-pointer ${
+                            isEditing
+                              ? "bg-amber-500 text-white"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-500/20 dark:hover:text-amber-300"
+                          }`}
+                        >
+                          <Pencil size={10} />
+                          <span>{isThai ? "แก้" : "Edit"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={coilMachines.length <= 1}
+                          aria-label={isThai ? `ลบเครื่อง ${mId}` : `Delete machine ${mId}`}
+                          title={
+                            coilMachines.length <= 1
+                              ? isThai
+                                ? "ต้องเหลืออย่างน้อย 1 เครื่อง"
+                                : "At least 1 machine required"
+                              : isThai
+                              ? `ลบเครื่อง ${mId}`
+                              : `Delete machine ${mId}`
+                          }
+                          onClick={() => {
+                            setEditingMachineId(null);
+                            setEditMachineInput("");
+                            setPendingDeleteMachineId((prev) => (prev === mId ? null : mId));
+                          }}
+                          className={`h-[22px] flex items-center justify-center gap-1 !text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                            isPendingDelete
+                              ? "bg-rose-600 text-white"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                          }`}
+                        >
+                          <Trash2 size={10} />
+                          <span>{isThai ? "ลบ" : "Del"}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 );

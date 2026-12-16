@@ -88,6 +88,44 @@ export function removeCoilMachineFromList(
   };
 }
 
+export function renameCoilMachineInList(
+  currentList: string[],
+  oldMachineId: string,
+  newRawName: string
+): {
+  nextList: string[];
+  renamedFrom?: string;
+  renamedTo?: string;
+  error?: "empty" | "not_found" | "unchanged" | "duplicate";
+} {
+  const oldTarget = normalizeCoilMachineName(oldMachineId);
+  const idx = currentList.findIndex((m) => normalizeCoilMachineName(m) === oldTarget);
+  if (idx === -1) {
+    return { nextList: currentList, error: "not_found" };
+  }
+  const cleanNew = normalizeCoilMachineName(newRawName);
+  if (!cleanNew) {
+    return { nextList: currentList, error: "empty" };
+  }
+  if (cleanNew === oldTarget) {
+    return { nextList: currentList, error: "unchanged" };
+  }
+  if (
+    currentList.some(
+      (m, i) => i !== idx && normalizeCoilMachineName(m) === cleanNew
+    )
+  ) {
+    return { nextList: currentList, error: "duplicate" };
+  }
+  const nextList = [...currentList];
+  nextList[idx] = cleanNew;
+  return {
+    nextList,
+    renamedFrom: currentList[idx],
+    renamedTo: cleanNew,
+  };
+}
+
 export function buildCoilMachineCategories(
   machines: string[],
   isThai = true

@@ -6,6 +6,7 @@ import {
   buildCoilMachineCategories,
   normalizeCoilMachineName,
   removeCoilMachineFromList,
+  renameCoilMachineInList,
   sanitizeCoilMachineList,
 } from "./coilMachineManager";
 
@@ -71,4 +72,19 @@ test("sanitizeCoilMachineList deduplicates and falls back to defaults if empty",
     "SM02",
   ]);
   assert.deepEqual(sanitizeCoilMachineList([]), [...DEFAULT_COIL_MACHINES]);
+});
+
+test("renameCoilMachineInList renames in-place and rejects empty, unchanged, duplicate, or missing", () => {
+  const base = ["CL01", "CL02", "SM01"];
+
+  assert.equal(renameCoilMachineInList(base, "CL01", "   ").error, "empty");
+  assert.equal(renameCoilMachineInList(base, "CL01", "cl01").error, "unchanged");
+  assert.equal(renameCoilMachineInList(base, "CL01", "sm01").error, "duplicate");
+  assert.equal(renameCoilMachineInList(base, "XX99", "CL09").error, "not_found");
+
+  const ok = renameCoilMachineInList(base, "CL02", "  cl07 ");
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.renamedFrom, "CL02");
+  assert.equal(ok.renamedTo, "CL07");
+  assert.deepEqual(ok.nextList, ["CL01", "CL07", "SM01"]);
 });
