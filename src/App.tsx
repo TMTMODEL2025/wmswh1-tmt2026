@@ -2767,6 +2767,13 @@ function WmsApp({
                                             color: "#10b981",
                                           },
                                           {
+                                            id: "inbound_plan" as CoilModeTab,
+                                            labelTh: "วาง Inbound",
+                                            labelEn: "Inbound Plan",
+                                            icon: CalendarDays,
+                                            color: "#f97316",
+                                          },
+                                          {
                                             id: "operator_receive" as CoilModeTab,
                                             labelTh: "จ่ายออก",
                                             labelEn: "Issue",

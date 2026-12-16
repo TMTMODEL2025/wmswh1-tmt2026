@@ -53,9 +53,11 @@ import {
   Filter,
   Settings2,
   Pencil,
+  Calendar,
 } from "lucide-react";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { CoilWarehouse3DView } from "./coil3d/CoilWarehouse3DView";
+import { CoilInboundPlanView } from "./CoilInboundPlanView";
 import {
   BUILDING_GROUPS,
   DEFAULT_BASE_SLOTS_PER_ROW,
@@ -92,6 +94,7 @@ import {
   subscribeToCoilLayouts,
   subscribeToCoilMachines,
   subscribeToCoilSapChunks,
+  subscribeToCoilInboundPlans,
   saveCoilInboundToCloud,
   batchSaveCoilInboundToCloud,
   saveCoilStagingOrderToCloud,
@@ -101,6 +104,7 @@ import {
   relocateCoilsInCloud,
   saveCoilLayoutZoneToCloud,
   saveCoilMachinesToCloud,
+  saveCoilInboundPlansToCloud,
   returnCoilToStockInCloud,
   deleteCoilStockFromCloud,
   clearAllCoilDataFromCloud,
@@ -114,6 +118,7 @@ import {
   invalidateCoilMemoryCache,
   formatNowTimestamp,
 } from "../services/coilDataService";
+import { CoilInboundPlanItem } from "../utils/coilInboundPlan";
 import {
   DEFAULT_COIL_MACHINES,
   addCoilMachineToList,
@@ -1710,6 +1715,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   }, [onStockSummaryChange]);
 
   const [coilMachines, setCoilMachines] = useState<string[]>(() => [...DEFAULT_COIL_MACHINES]);
+  const [inboundPlanItems, setInboundPlanItems] = useState<CoilInboundPlanItem[]>([]);
+  const [isSavingInboundPlan, setIsSavingInboundPlan] = useState<boolean>(false);
   const lastManualRefreshTickRef = useRef<number>(0);
 
   // Connect to coilDataService ONLY when CoilManagement is mounted, and unsubscribe immediately on unmount
@@ -1811,6 +1818,15 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       undefined
     );
 
+    const unsubInboundPlans = subscribeToCoilInboundPlans(
+      (items) => {
+        if (!isMounted) return;
+        setInboundPlanItems(items);
+      },
+      undefined,
+      refreshOpts
+    );
+
     if (!stockLoaded || !txLoaded || !stagingLoaded) {
       setIsCloudLoading(true);
     }
@@ -1823,6 +1839,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       unsubLayouts();
       unsubMachines();
       unsubSap();
+      unsubInboundPlans();
       // Strict Rule 3: Immediately clear all Coil Firestore listeners when leaving Coil Management
       unsubscribeAllCoilFirestoreListeners();
     };
@@ -5869,6 +5886,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       activeColor: "bg-emerald-600 text-white border-emerald-500 shadow-sm",
     },
     {
+      id: "inbound_plan",
+      labelTh: "วาง Inbound",
+      labelEn: "Inbound Plan",
+      icon: Calendar,
+      badgeCount: inboundPlanItems.length || undefined,
+      activeColor: "bg-orange-600 text-white border-orange-500 shadow-sm",
+    },
+    {
       id: "operator_receive",
       labelTh: "จ่ายออก",
       labelEn: "Issue",
@@ -6148,6 +6173,33 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </button>
         </div>
       </div>
+
+      {/* =====================================================================
+          TAB 1B: วาง Inbound (SAP ZMMR010 INBOUND CAPACITY PLANNER)
+         ===================================================================== */}
+      {activeMode === "inbound_plan" && (
+        <CoilInboundPlanView
+          isThai={isThai}
+          coilStock={coilStock}
+          inboundPlanItems={inboundPlanItems}
+          baseSlotsPerRow={warehouseBaseSlotsPerRow}
+          isSaving={isSavingInboundPlan}
+          onSaveInboundPlanItems={async (nextItems) => {
+            setIsSavingInboundPlan(true);
+            setInboundPlanItems(nextItems);
+            try {
+              await saveCoilInboundPlansToCloud(nextItems);
+              onLogTransaction?.(
+                "วาง Inbound เหล็กม้วน (ZMMR010)",
+                `${nextItems.length} รายการ`,
+                "Completed"
+              );
+            } finally {
+              setIsSavingInboundPlan(false);
+            }
+          }}
+        />
+      )}
 
       {/* =====================================================================
           TAB 1: + รับเข้า (INBOUND COIL)

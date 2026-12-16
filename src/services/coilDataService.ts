@@ -33,6 +33,11 @@ import {
   DEFAULT_COIL_MACHINES,
   sanitizeCoilMachineList,
 } from "../utils/coilMachineManager";
+import {
+  CoilInboundPlanItem,
+  CoilInboundPlanDateDoc,
+  buildDateShardedInboundDocs,
+} from "../utils/coilInboundPlan";
 
 // ============================================================================
 // Dedicated Firestore Collections for Steel Coil Management (tmt-wms-coil)
@@ -44,6 +49,9 @@ export const COIL_TX_BUCKETS_COLLECTION = "coil_tx_buckets";
 export const COIL_STAGING_COLLECTION = "coil_staging";
 export const COIL_LAYOUTS_COLLECTION = "coil_layouts";
 export const COIL_SAP_CHUNKS_COLLECTION = "coil_sap_chunks";
+export const COIL_INBOUND_PLANS_COLLECTION = "coil_inbound_plans";
+
+const COIL_INBOUND_PLAN_CACHE_KEY = "tmt_wms_coil_inbound_plans_v1";
 
 export const COIL_MACHINES_DOC_ID = "coil_machines_config";
 const COIL_MACHINES_BAY_CODE = "COIL_MACHINES_CONFIG";
@@ -56,6 +64,7 @@ const COIL_TX_SHARDS_PER_DAY = 4;
 
 export type CoilModeTab =
   | "inbound"
+  | "inbound_plan"
   | "operator_receive"
   | "outbound"
   | "relocate_layout"
@@ -3106,3 +3115,201 @@ export async function importCoilSapStockToCloud(params: {
     failedCount,
   };
 }
+
+// ============================================================================
+// SAP ZMMR010 Coil Inbound Plan Sync (Date-Sharded in coil_inbound_plans)
+// ============================================================================
+const coilInboundPlanLocalSubscribers = new Set<(items: CoilInboundPlanItem[]) => void>();
+
+function readLocalCoilInboundPlans(): CoilInboundPlanItem[] {
+  try {
+    if (typeof window === "undefined") return [];
+    const raw = window.localStorage.getItem(COIL_INBOUND_PLAN_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CoilInboundPlanItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCoilInboundPlans(
+  items: CoilInboundPlanItem[],
+  notifySubscribers = true
+): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(COIL_INBOUND_PLAN_CACHE_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  setCoilCache(COIL_INBOUND_PLANS_COLLECTION, items);
+  if (notifySubscribers) {
+    coilInboundPlanLocalSubscribers.forEach((cb) => {
+      try {
+        cb(items);
+      } catch {
+        // Ignore subscriber errors
+      }
+    });
+  }
+}
+
+function flattenInboundPlanDocs(docs: CoilInboundPlanDateDoc[]): CoilInboundPlanItem[] {
+  const all: CoilInboundPlanItem[] = [];
+  for (const d of docs) {
+    if (Array.isArray(d.items)) {
+      all.push(...d.items);
+    }
+  }
+  return all.sort((a, b) => {
+    const dt = String(a.delivDateYmd || "").localeCompare(String(b.delivDateYmd || ""));
+    if (dt !== 0) return dt;
+    return String(a.coilNo || "").localeCompare(String(b.coilNo || ""));
+  });
+}
+
+export function subscribeToCoilInboundPlans(
+  onData: (items: CoilInboundPlanItem[]) => void,
+  onError?: (error: unknown) => void,
+  options?: { forceRefresh?: boolean }
+): () => void {
+  let isDisposed = false;
+  const colRef = collection(dbCoil, COIL_INBOUND_PLANS_COLLECTION);
+
+  const subscriber = (items: CoilInboundPlanItem[]) => {
+    if (!isDisposed) onData(items);
+  };
+  coilInboundPlanLocalSubscribers.add(subscriber);
+
+  const warmMem = getAnyCoilCache<CoilInboundPlanItem[]>(COIL_INBOUND_PLANS_COLLECTION);
+  const warmLocal = readLocalCoilInboundPlans();
+  const initialItems = warmMem ?? warmLocal;
+  onData(initialItems);
+
+  const applySnap = (docs: CoilInboundPlanDateDoc[]) => {
+    if (isDisposed) return;
+    const flattened = flattenInboundPlanDocs(docs);
+    writeLocalCoilInboundPlans(flattened, false);
+    onData(flattened);
+  };
+
+  if (!coilCloudRealtimeEnabled) {
+    const freshMem = !options?.forceRefresh
+      ? getFreshCoilCache<CoilInboundPlanItem[]>(COIL_INBOUND_PLANS_COLLECTION)
+      : null;
+    if (freshMem) {
+      return () => {
+        isDisposed = true;
+        coilInboundPlanLocalSubscribers.delete(subscriber);
+      };
+    }
+
+    void (async () => {
+      if (!options?.forceRefresh) {
+        const idbFresh = await readFreshIdbCache<CoilInboundPlanItem[]>(
+          `${COIL_IDB_PREFIX}${COIL_INBOUND_PLANS_COLLECTION}`,
+          COIL_STATIC_CACHE_TTL_MS
+        );
+        if (isDisposed) return;
+        if (idbFresh) {
+          coilMemoryCache.set(COIL_INBOUND_PLANS_COLLECTION, {
+            data: idbFresh,
+            fetchedAt: Date.now(),
+          });
+          onData(idbFresh);
+          return;
+        }
+      }
+
+      try {
+        const snap = await getDocs(colRef);
+        if (isDisposed) return;
+        const docs = snap.docs.map((d) => d.data() as CoilInboundPlanDateDoc);
+        applySnap(docs);
+      } catch (error) {
+        if (isDisposed) return;
+        onError?.(error);
+        handleFirestoreError(error, OperationType.GET, COIL_INBOUND_PLANS_COLLECTION);
+      }
+    })();
+
+    return () => {
+      isDisposed = true;
+      coilInboundPlanLocalSubscribers.delete(subscriber);
+    };
+  }
+
+  const unsub = registerCoilFirestoreListener(
+    COIL_INBOUND_PLANS_COLLECTION,
+    onSnapshot(
+      colRef,
+      (snap) => {
+        if (isDisposed) return;
+        const docs = snap.docs.map((d) => d.data() as CoilInboundPlanDateDoc);
+        applySnap(docs);
+      },
+      (error) => {
+        if (isDisposed) return;
+        onError?.(error);
+        handleFirestoreError(error, OperationType.GET, COIL_INBOUND_PLANS_COLLECTION);
+      }
+    )
+  );
+
+  return () => {
+    isDisposed = true;
+    coilInboundPlanLocalSubscribers.delete(subscriber);
+    unsub();
+  };
+}
+
+export async function saveCoilInboundPlansToCloud(
+  allItems: CoilInboundPlanItem[]
+): Promise<{ savedDocs: number; deletedDocs: number; syncedToCloud: boolean }> {
+  const nowIso = new Date().toISOString();
+  const updatedBy = getActiveRecorderDisplay()?.label || "WMS";
+  const nextDocs = buildDateShardedInboundDocs(allItems, nowIso, updatedBy);
+  const nextDocIds = new Set(nextDocs.map((d) => d.id));
+
+  // Optimistic local update immediately
+  writeLocalCoilInboundPlans(allItems, true);
+
+  let deletedDocs = 0;
+  const colRef = collection(dbCoil, COIL_INBOUND_PLANS_COLLECTION);
+
+  const syncedToCloud = await runCoilFirestoreWriteWithGuard(
+    async () => {
+      // Find stale date-shard docs that no longer exist in nextDocs
+      const existingSnap = await getDocs(colRef);
+      const staleIds: string[] = [];
+      existingSnap.forEach((docSnap) => {
+        if (!nextDocIds.has(docSnap.id)) {
+          staleIds.push(docSnap.id);
+        }
+      });
+
+      const batch = writeBatch(dbCoil);
+      for (const planDoc of nextDocs) {
+        const ref = doc(dbCoil, COIL_INBOUND_PLANS_COLLECTION, planDoc.id);
+        batch.set(ref, planDoc);
+      }
+      for (const staleId of staleIds) {
+        batch.delete(doc(dbCoil, COIL_INBOUND_PLANS_COLLECTION, staleId));
+      }
+      deletedDocs = staleIds.length;
+      if (nextDocs.length > 0 || staleIds.length > 0) {
+        await batch.commit();
+      }
+    },
+    OperationType.WRITE,
+    COIL_INBOUND_PLANS_COLLECTION,
+    25000
+  );
+
+  // Re-warm cache after runCoilFirestoreWriteWithGuard invalidation
+  setCoilCache(COIL_INBOUND_PLANS_COLLECTION, allItems);
+  return { savedDocs: nextDocs.length, deletedDocs, syncedToCloud };
+}
+

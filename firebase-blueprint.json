@@ -201,6 +201,21 @@
       },
       "required": ["id", "chunkIndex"]
     },
+    "CoilInboundPlanDateDoc": {
+      "title": "Coil Inbound Plan Date Shard",
+      "description": "Date-sharded SAP ZMMR010 vendor packing list inbound plan for Coil warehouse capacity planning",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "delivDateYmd": { "type": "string", "maxLength": 16 },
+        "shardIndex": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "totalWeightKg": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "delivDateYmd", "shardIndex", "itemCount", "totalWeightKg", "updatedAt"]
+    },
     "MhTransferRecord": {
       "title": "Material Handling Transfer Record",
       "description": "Forklift / Material Handling internal transport operation record with 3-part weight breakdown, multi-trip batching, and 20-minute SLA timer",
@@ -1198,6 +1213,10 @@
     "/coil_sap_chunks/{chunkId}": {
       "schema": "CoilSapChunk",
       "description": "Dedicated collection for steel coil SAP master data chunks"
+    },
+    "/coil_inbound_plans/{planId}": {
+      "schema": "CoilInboundPlanDateDoc",
+      "description": "Date-sharded SAP ZMMR010 inbound delivery plan documents for steel coil capacity planning"
     },
     "/rm_stock_chunks/{chunkId}": {
       "schema": "WarehouseStockChunk",

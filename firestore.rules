@@ -91,6 +91,17 @@ service cloud.firestore {
         && data.items is list && data.items.size() <= 1000;
     }
 
+    function isValidCoilInboundPlan(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.delivDateYmd is string && data.delivDateYmd.size() >= 7 && data.delivDateYmd.size() <= 16
+        && data.shardIndex is number && data.shardIndex >= 1 && data.shardIndex <= 99
+        && data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 500
+        && data.totalWeightKg is number && data.totalWeightKg >= 0
+        && data.items is list && data.items.size() <= 500
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
     function isValidRmStock(data) {
       return data.id is string && data.id.size() <= 128
         && data.batch is string && data.batch.size() <= 128
@@ -694,6 +705,12 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(chunkId) && isValidCoilSapChunk(request.resource.data);
       allow delete: if isValidId(chunkId);
+    }
+
+    match /coil_inbound_plans/{planId} {
+      allow read: if true;
+      allow create, update: if isValidId(planId) && isValidCoilInboundPlan(request.resource.data);
+      allow delete: if isValidId(planId);
     }
 
     match /rm_stock_chunks/{chunkId} {
