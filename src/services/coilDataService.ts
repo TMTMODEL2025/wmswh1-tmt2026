@@ -33,6 +33,7 @@ import {
   DEFAULT_COIL_MACHINES,
   sanitizeCoilMachineList,
 } from "../utils/coilMachineManager";
+import { sortCoilStagingOrdersByPasteOrder } from "../utils/coilPickListTable";
 import {
   CoilInboundPlanItem,
   CoilInboundPlanDateDoc,
@@ -198,6 +199,11 @@ export interface CoilStagingOrder {
   sentToFloorAt?: string;
   floorCandidateBatches?: CoilFloorCandidateBatch[];
   floorSelectedBatches?: string[];
+  officeConfirmed?: boolean;
+  officeConfirmedAt?: string;
+  officeConfirmedBy?: string;
+  officeConfirmedBatches?: string[];
+  pasteSequence?: number;
   updatedAt: string;
 }
 
@@ -1115,6 +1121,16 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
       )
     : [];
 
+  const cleanOfficeConfirmedBatches = Array.isArray(order.officeConfirmedBatches)
+    ? Array.from(
+        new Set(
+          order.officeConfirmedBatches
+            .map((b) => String(b || "").trim().toUpperCase().slice(0, 64))
+            .filter(Boolean)
+        )
+      )
+    : [];
+
   const resolvedPlannedCoilQty =
     typeof order.plannedCoilQty === "number" &&
     Number.isFinite(order.plannedCoilQty) &&
@@ -1141,6 +1157,24 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
     floorCandidateBatches: cleanFloorCandidates.length > 0 ? cleanFloorCandidates : undefined,
     floorSelectedBatches:
       cleanFloorSelectedBatches.length > 0 ? cleanFloorSelectedBatches : undefined,
+    officeConfirmed:
+      order.officeConfirmed && cleanOfficeConfirmedBatches.length > 0 ? true : undefined,
+    officeConfirmedAt:
+      order.officeConfirmed && cleanOfficeConfirmedBatches.length > 0 && order.officeConfirmedAt
+        ? String(order.officeConfirmedAt).trim().slice(0, 64)
+        : undefined,
+    officeConfirmedBy:
+      order.officeConfirmed && cleanOfficeConfirmedBatches.length > 0 && order.officeConfirmedBy
+        ? String(order.officeConfirmedBy).trim().slice(0, 64)
+        : undefined,
+    officeConfirmedBatches:
+      order.officeConfirmed && cleanOfficeConfirmedBatches.length > 0
+        ? cleanOfficeConfirmedBatches
+        : undefined,
+    pasteSequence:
+      typeof order.pasteSequence === "number" && Number.isFinite(order.pasteSequence)
+        ? order.pasteSequence
+        : undefined,
     updatedAt: new Date().toISOString(),
   });
 }
@@ -1385,11 +1419,7 @@ export function subscribeToCoilStaging(
   const sortAndEmit = (raw: CoilStagingOrder[]) => {
     if (isDisposed) return;
     const mergedRaw = mergeLocalCoilStagingOverrides(raw);
-    const sorted = [...mergedRaw].sort((a, b) => {
-      const timeA = `${a.createdDate || ""} ${a.createdAt || ""}`;
-      const timeB = `${b.createdDate || ""} ${b.createdAt || ""}`;
-      return timeB.localeCompare(timeA);
-    });
+    const sorted = sortCoilStagingOrdersByPasteOrder(mergedRaw);
     onData(sorted);
   };
 

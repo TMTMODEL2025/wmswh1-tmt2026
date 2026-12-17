@@ -1,15 +1,18 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   AlertTriangle,
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   ClipboardPaste,
   Download,
   FileSpreadsheet,
   Filter,
-  Layers,
   PackageCheck,
   RotateCcw,
   Search,
@@ -23,13 +26,14 @@ import {
 import { CoilStockRecord } from "../services/coilDataService";
 import {
   CoilInboundPlanItem,
-  INBOUND_ALL_DOORS,
-  InboundStackTier,
+  DailySummaryTableRow,
+  InboundCoilType,
   SpaceAdequacyStatus,
   computeCoilInboundCapacityPlan,
+  computeVendorReceivingProgress,
   formatYmdToThaiDisplay,
-  getRowCapacityForTier,
   mergeInboundPlanItems,
+  paginateItems,
   parseZmmr010SheetRows,
   parseZmmr010Text,
   resolveInboundTransportInfo,
@@ -111,6 +115,22 @@ function getStatusBadgeStyle(status: SpaceAdequacyStatus): {
   };
 }
 
+const DETAIL_PAGE_SIZE = 10;
+
+function buildPaginationPages(currentPage: number, totalPages: number): (number | "ellipsis")[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < totalPages - 1) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
+
 export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
   isThai,
   coilStock,
@@ -119,69 +139,42 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
   onSaveInboundPlanItems,
   isSaving = false,
 }) => {
-  // Simulation settings (default 4-tier matches getMaxCoilsPerRow used across CoilManagement & 3D Warehouse)
-  const [stackTier, setStackTier] = useState<InboundStackTier>(4);
-  const [plannedDailyOutbound, setPlannedDailyOutbound] = useState<number>(0);
-  const [deductStagedCoils, setDeductStagedCoils] = useState<boolean>(false);
-  const [customCapacityInput, setCustomCapacityInput] = useState<string>("");
-
   // Filters
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>("ALL");
   const [selectedVendorFilter, setSelectedVendorFilter] = useState<string>("ALL");
   const [selectedTransportFilter, setSelectedTransportFilter] = useState<string>("ALL");
+  const [selectedCoilTypeFilter, setSelectedCoilTypeFilter] = useState<"ALL" | InboundCoilType>(
+    "ALL"
+  );
   const [selectedArrivalFilter, setSelectedArrivalFilter] = useState<
     "ALL" | "pending" | "received"
   >("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [vendorDateFrom, setVendorDateFrom] = useState<string>("");
+  const [vendorDateTo, setVendorDateTo] = useState<string>("");
 
   // Paste & Import Modal state
   const [isPasteModalOpen, setIsPasteModalOpen] = useState<boolean>(false);
   const [pasteText, setPasteText] = useState<string>("");
   const [importMode, setImportMode] = useState<"merge" | "replace_dates" | "replace_all">("merge");
   const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false);
-  const [confirmDeleteDate, setConfirmDeleteDate] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const customCapacityOverride = useMemo(() => {
-    const parsed = parseInt(customCapacityInput.trim(), 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }, [customCapacityInput]);
-
-  // Compute live warehouse capacity & daily projection
+  // Compute live warehouse capacity & daily projection (uses standard 4-tier row capacity matching CoilManagement & 3D Warehouse)
   const summary = useMemo(
     () =>
       computeCoilInboundCapacityPlan(inboundPlanItems, coilStock, {
         baseSlotsPerRow,
-        stackTier,
-        customCapacityOverride,
-        plannedDailyOutboundCoils: plannedDailyOutbound,
-        deductStagedCoils,
+        stackTier: 4,
       }),
-    [
-      inboundPlanItems,
-      coilStock,
-      baseSlotsPerRow,
-      stackTier,
-      customCapacityOverride,
-      plannedDailyOutbound,
-      deductStagedCoils,
-    ]
+    [inboundPlanItems, coilStock, baseSlotsPerRow]
   );
 
-  // Pre-compute tier capacities for quick selector labels (62 total rows across 5 buildings)
-  const totalWarehouseRows = useMemo(
-    () => summary.buildingStats.reduce((sum, b) => sum + b.rowCount, 0),
-    [summary.buildingStats]
-  );
-
-  const tierCapacities = useMemo(
-    () => ({
-      1: totalWarehouseRows * getRowCapacityForTier(baseSlotsPerRow, 1),
-      2: totalWarehouseRows * getRowCapacityForTier(baseSlotsPerRow, 2),
-      3: totalWarehouseRows * getRowCapacityForTier(baseSlotsPerRow, 3),
-      4: totalWarehouseRows * getRowCapacityForTier(baseSlotsPerRow, 4),
-    }),
-    [totalWarehouseRows, baseSlotsPerRow]
+  // Compute Vendor-level Inbound Receiving & Remaining progress filtered by date range
+  const vendorProgress = useMemo(
+    () => computeVendorReceivingProgress(summary.enrichedItems, vendorDateFrom, vendorDateTo),
+    [summary.enrichedItems, vendorDateFrom, vendorDateTo]
   );
 
   // Live preview of pasted SAP ZMMR010 text
@@ -203,6 +196,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
     selectedDateFilter !== "ALL" ||
     selectedVendorFilter !== "ALL" ||
     selectedTransportFilter !== "ALL" ||
+    selectedCoilTypeFilter !== "ALL" ||
     selectedArrivalFilter !== "ALL" ||
     searchQuery.trim().length > 0;
 
@@ -232,6 +226,9 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
           }
         }
       }
+      if (selectedCoilTypeFilter !== "ALL" && item.coilType !== selectedCoilTypeFilter) {
+        return false;
+      }
       if (selectedArrivalFilter === "pending" && item.arrivalStatus !== "pending") {
         return false;
       }
@@ -250,13 +247,13 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
           item.heat,
           item.remark1,
           item.remark2,
+          item.coilType,
           item.transportLabelTh,
           item.transportLabelEn,
           item.remark2Name,
           item.jobNo,
           item.delivDateRaw,
           item.delivDateYmd,
-          item.assignedDoor || "",
         ]
           .join(" ")
           .toLowerCase();
@@ -269,9 +266,32 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
     selectedDateFilter,
     selectedVendorFilter,
     selectedTransportFilter,
+    selectedCoilTypeFilter,
     selectedArrivalFilter,
     searchQuery,
   ]);
+
+  // Reset pagination to page 1 whenever filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    selectedDateFilter,
+    selectedVendorFilter,
+    selectedTransportFilter,
+    selectedCoilTypeFilter,
+    selectedArrivalFilter,
+    searchQuery,
+  ]);
+
+  const pagination = useMemo(
+    () => paginateItems(filteredItems, currentPage, DETAIL_PAGE_SIZE),
+    [filteredItems, currentPage]
+  );
+
+  const pageNumbers = useMemo(
+    () => buildPaginationPages(pagination.currentPage, pagination.totalPages),
+    [pagination.currentPage, pagination.totalPages]
+  );
 
   const filteredWeightKg = useMemo(
     () => filteredItems.reduce((sum, it) => sum + (Number(it.grWeightKg) || 0), 0),
@@ -286,8 +306,37 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
     setSelectedDateFilter("ALL");
     setSelectedVendorFilter("ALL");
     setSelectedTransportFilter("ALL");
+    setSelectedCoilTypeFilter("ALL");
     setSelectedArrivalFilter("ALL");
     setSearchQuery("");
+    setCurrentPage(1);
+  };
+
+  const getRowTransportFilterKey = (row: DailySummaryTableRow): string => {
+    if (row.isSsi && row.transportMode === "sea") return `SEA::${row.remark2Name}`;
+    if (row.isSsi && row.transportMode === "truck") return "TRUCK";
+    return "ALL";
+  };
+
+  const isSummaryRowSelected = (row: DailySummaryTableRow): boolean =>
+    selectedDateFilter === row.delivDateYmd &&
+    selectedVendorFilter === row.vendorName &&
+    selectedTransportFilter === getRowTransportFilterKey(row) &&
+    selectedCoilTypeFilter === row.coilType;
+
+  const handleToggleSummaryRowFilter = (row: DailySummaryTableRow) => {
+    if (isSummaryRowSelected(row)) {
+      setSelectedDateFilter("ALL");
+      setSelectedVendorFilter("ALL");
+      setSelectedTransportFilter("ALL");
+      setSelectedCoilTypeFilter("ALL");
+    } else {
+      setSelectedDateFilter(row.delivDateYmd);
+      setSelectedVendorFilter(row.vendorName);
+      setSelectedTransportFilter(getRowTransportFilterKey(row));
+      setSelectedCoilTypeFilter(row.coilType);
+    }
+    setCurrentPage(1);
   };
 
   const handleConfirmPasteImport = async () => {
@@ -387,48 +436,9 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
     }
   };
 
-  const handleAssignItemDoor = async (itemId: string, door: string) => {
-    const nextItems = inboundPlanItems.map((it) =>
-      it.id === itemId ? { ...it, assignedDoor: door } : it
-    );
-    await onSaveInboundPlanItems(nextItems);
-  };
-
-  const handleBulkAssignDateDoor = async (delivDateYmd: string, door: string) => {
-    const nextItems = inboundPlanItems.map((it) =>
-      it.delivDateYmd === delivDateYmd ? { ...it, assignedDoor: door } : it
-    );
-    await onSaveInboundPlanItems(nextItems);
-    showToast(
-      door
-        ? isThai
-          ? `จัดสรรประตู ${door} ให้แผนวันที่ ${formatYmdToThaiDisplay(delivDateYmd)} แล้ว`
-          : `Assigned Door ${door} for ${delivDateYmd}`
-        : isThai
-        ? `ยกเลิกการจัดสรรประตูของวันที่ ${formatYmdToThaiDisplay(delivDateYmd)} แล้ว`
-        : `Cleared door assignment for ${delivDateYmd}`,
-      "success"
-    );
-  };
-
   const handleDeleteSingleItem = async (itemId: string) => {
     const nextItems = inboundPlanItems.filter((it) => it.id !== itemId);
     await onSaveInboundPlanItems(nextItems);
-  };
-
-  const handleDeleteDateBatch = async (delivDateYmd: string) => {
-    const nextItems = inboundPlanItems.filter((it) => it.delivDateYmd !== delivDateYmd);
-    await onSaveInboundPlanItems(nextItems);
-    setConfirmDeleteDate(null);
-    if (selectedDateFilter === delivDateYmd) {
-      setSelectedDateFilter("ALL");
-    }
-    showToast(
-      isThai
-        ? `ลบแผนแจ้งเข้าวันที่ ${formatYmdToThaiDisplay(delivDateYmd)} เรียบร้อย`
-        : `Deleted inbound plan for ${delivDateYmd}`,
-      "success"
-    );
   };
 
   const handleClearAllPlans = async () => {
@@ -444,35 +454,16 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
   const handleExportExcel = () => {
     if (summary.enrichedItems.length === 0) return;
 
-    const dailySheetRows = summary.dailyPlan.map((d) => ({
-      "Deliv. Date": d.delivDateDisplay,
-      "Date (ISO)": d.delivDateYmd,
-      "Planned Coils": d.totalCoils,
-      "Already In Stock": d.alreadyReceivedCoils,
-      "Pending Coils": d.pendingCoils,
-      "Pending Weight (Tons)": Number((d.pendingWeightKg / 1000).toFixed(3)),
-      "Planned Outbound/Day": d.plannedOutboundCoils,
-      "Projected Occupied": d.projectedOccupiedCoils,
-      "Warehouse Capacity": summary.effectiveCapacitySlots,
-      "Free Slots After Day": d.freeSlotsAfterDay,
-      "Shortage Slots": d.shortageSlots,
-      "Utilization (%)": d.utilizationPct,
-      Status: getStatusBadgeStyle(d.status).labelTh,
-      Vendors: d.vendors
-        .map((v) => {
-          if (v.isSsi && v.transportBreakdown.length > 0) {
-            const sub = v.transportBreakdown
-              .map((g) =>
-                g.mode === "sea"
-                  ? `ทางเรือ ${g.remark2Name} (${g.totalCoils})`
-                  : `ทางรถ (${g.totalCoils})`
-              )
-              .join(", ");
-            return `${v.vendorName} (${v.totalCoils}: ${sub})`;
-          }
-          return `${v.vendorName} (${v.totalCoils})`;
-        })
-        .join(" | "),
+    const dailySheetRows = summary.dailySummaryRows.map((r) => ({
+      วันที่: r.delivDateDisplay,
+      Vendor: r.vendorName,
+      ประเภทขนส่ง: r.transportLabelTh || "-",
+      "Remark 2": r.remark2Name || "-",
+      ประเภทม้วน: r.coilType,
+      "จำนวน / Coil": r.totalCoils,
+      "น้ำหนัก / Ton": Number((r.totalWeightKg / 1000).toFixed(2)),
+      "พื้นที่ว่างคงเหลือ (ช่อง)": r.dateFreeSlotsAfterDay,
+      สถานะพื้นที่: getStatusBadgeStyle(r.dateStatus).labelTh,
     }));
 
     const detailSheetRows = summary.enrichedItems.map((it) => ({
@@ -490,10 +481,10 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
       "Count.": it.countVal,
       "Remark 1": it.remark1,
       "Remark 2": it.remark2,
-      "Transport Mode": it.transportLabelTh || "-",
+      ประเภทขนส่ง: it.transportLabelTh || "-",
+      ประเภทม้วน: it.coilType,
       "Group Film": it.groupFilm,
       "Job no": it.jobNo,
-      "Assigned Door": it.assignedDoor || "",
       "WMS Match Status":
         it.arrivalStatus === "pending"
           ? "รอรับเข้า"
@@ -502,11 +493,34 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
           : "จ่ายออกแล้ว",
     }));
 
+    const vendorProgressSheetRows = vendorProgress.rows.map((v) => ({
+      Vendor: v.vendorName,
+      ประเภทขนส่ง: v.isSsi ? v.transportLabelTh : "-",
+      "แจ้งเข้า (Coil)": v.plannedCoils,
+      "แจ้งเข้า (Ton)": Number((v.plannedWeightKg / 1000).toFixed(2)),
+      "รับเข้าแล้ว (Coil)": v.receivedCoils,
+      "รับเข้าแล้ว (Ton)": Number((v.receivedWeightKg / 1000).toFixed(2)),
+      "คงเหลือค้างรับ (Coil)": v.pendingCoils,
+      "คงเหลือค้างรับ (Ton)": Number((v.pendingWeightKg / 1000).toFixed(2)),
+      "ความคืบหน้า (%)": v.completionPct,
+      สถานะ:
+        v.status === "completed"
+          ? "รับครบแล้ว"
+          : v.status === "partial"
+          ? "กำลังรับเข้า"
+          : "รอรับเข้า",
+    }));
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(dailySheetRows),
       "Daily_Space_Forecast"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(vendorProgressSheetRows),
+      "Vendor_Receiving_Progress"
     );
     XLSX.utils.book_append_sheet(
       wb,
@@ -657,9 +671,9 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
         </div>
 
         {/* SAP Fiori Flat 5-Column KPI Summary Strip (Divided Hairline Grid — Matches TransportOperations) */}
-        <div className="grid grid-cols-2 border-b border-[#d9e0e5] bg-white lg:grid-cols-5 dark:border-[#1e3a5f] dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+4)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-5 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+4)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
           {/* KPI 1: Effective Capacity */}
-          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5">
             <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               {isThai ? "ความจุคลังที่ใช้คำนวณ" : "Usable Warehouse Capacity"}
             </span>
@@ -672,18 +686,14 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
               </span>
             </div>
             <div className="truncate text-[10.5px] text-[#6a6d70] dark:text-slate-400">
-              {customCapacityOverride
-                ? isThai
-                  ? `กำหนดเอง · ชั้น 1 พื้น ${formatNumber(summary.floorCapacitySlots)}`
-                  : `Custom · Floor ${formatNumber(summary.floorCapacitySlots)}`
-                : isThai
-                ? `ซ้อน ${summary.stackTier} ชั้น · พื้น ${formatNumber(summary.floorCapacitySlots)} ช่อง`
-                : `${summary.stackTier}-tier · Floor ${formatNumber(summary.floorCapacitySlots)}`}
+              {isThai
+                ? `ชั้น 1 พื้น ${formatNumber(summary.floorCapacitySlots)} ช่อง · ฐาน ${baseSlotsPerRow} ช่อง/แถว`
+                : `Floor ${formatNumber(summary.floorCapacitySlots)} · ${baseSlotsPerRow} slots/row`}
             </div>
           </div>
 
           {/* KPI 2: Current Stock Occupied */}
-          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5">
             <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               {isThai ? "สต็อกปัจจุบันในคลัง" : "Current Stock Occupied"}
             </span>
@@ -706,7 +716,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
           </div>
 
           {/* KPI 3: Free Space Right Now */}
-          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5">
             <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               {isThai ? "พื้นที่ว่างตอนนี้" : "Current Free Slots"}
             </span>
@@ -732,7 +742,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
           </div>
 
           {/* KPI 4: Pending Inbound Coils */}
-          <div className="flex min-w-0 flex-col justify-center bg-orange-50/45 px-3.5 py-2 dark:bg-orange-950/20">
+          <div className="flex min-w-0 flex-col justify-center bg-orange-50/45 px-3.5 py-2.5 dark:bg-orange-950/20">
             <span className="truncate text-[11px] font-semibold whitespace-nowrap text-orange-800 dark:text-orange-300">
               {isThai ? "แผนแจ้งเข้ารอรับ (Pending)" : "Pending Planned Inbound"}
             </span>
@@ -759,7 +769,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
 
           {/* KPI 5: Post-Inbound Free Space / Shortage */}
           <div
-            className={`col-span-2 flex min-w-0 flex-col justify-center px-3.5 py-2 lg:col-span-1 ${
+            className={`col-span-2 flex min-w-0 flex-col justify-center px-3.5 py-2.5 lg:col-span-1 ${
               summary.overallStatus === "overflow"
                 ? "bg-[#fff5f5] dark:bg-red-950/30"
                 : summary.overallStatus === "tight"
@@ -814,97 +824,6 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Compact Simulation Settings Strip */}
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 bg-[#f7f9fb] px-3.5 py-2 text-[11px] dark:bg-[#0d1b33]">
-          {/* Stacking tier segmented switcher (Matches TransportOperations Team Switcher) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 font-semibold text-[#4a5568] dark:text-slate-300">
-              <Layers size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span>{isThai ? "ระดับการซ้อนชั้น:" : "Stacking Tier:"}</span>
-            </span>
-            <div className="inline-flex h-[28px] items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] bg-[#f2f5f7] p-0.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-              {([1, 2, 3, 4] as InboundStackTier[]).map((tier) => {
-                const isActive = !customCapacityOverride && stackTier === tier;
-                return (
-                  <button
-                    key={tier}
-                    type="button"
-                    onClick={() => {
-                      setStackTier(tier);
-                      setCustomCapacityInput("");
-                    }}
-                    className={`h-[22px] rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                      isActive
-                        ? "bg-[#087eaf] text-white"
-                        : "text-[#556b82] hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:text-white"
-                    }`}
-                  >
-                    {tier === 1
-                      ? isThai
-                        ? `ชั้น 1 พื้น (${formatNumber(tierCapacities[1])})`
-                        : `Floor (${formatNumber(tierCapacities[1])})`
-                      : isThai
-                      ? `${tier} ชั้น (${formatNumber(tierCapacities[tier])})`
-                      : `${tier}T (${formatNumber(tierCapacities[tier])})`}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Planned Daily Outbound Deduction */}
-          <label className="inline-flex items-center gap-1.5 font-semibold text-[#4a5568] dark:text-slate-300">
-            <span>{isThai ? "คาดการณ์จ่ายออก/วัน:" : "Est. Outbound/Day:"}</span>
-            <input
-              type="number"
-              min={0}
-              max={500}
-              value={plannedDailyOutbound}
-              onChange={(e) =>
-                setPlannedDailyOutbound(Math.max(0, parseInt(e.target.value || "0", 10) || 0))
-              }
-              aria-label={isThai ? "คาดการณ์จ่ายออกต่อวัน (ม้วน)" : "Estimated daily outbound coils"}
-              className="h-[28px] w-14 rounded-[4px] border border-[#b9c9d2] bg-white px-1.5 text-center font-mono !text-[11.5px] font-bold text-[#1d2d3e] tabular-nums focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-white"
-            />
-            <span className="text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "ม้วน/วัน" : "coils/day"}
-            </span>
-          </label>
-
-          {/* Custom Capacity Override */}
-          <label className="inline-flex items-center gap-1.5 font-semibold text-[#4a5568] dark:text-slate-300">
-            <span>{isThai ? "กำหนดความจุเอง:" : "Custom Cap:"}</span>
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              placeholder={isThai ? "อัตโนมัติ" : "Auto"}
-              value={customCapacityInput}
-              onChange={(e) => setCustomCapacityInput(e.target.value)}
-              aria-label={isThai ? "กำหนดความจุคลังเอง (ช่อง)" : "Custom warehouse capacity override"}
-              className="h-[28px] w-20 rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-center font-mono !text-[11.5px] font-bold text-[#1d2d3e] tabular-nums placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-white"
-            />
-            <span className="text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "ช่อง" : "slots"}
-            </span>
-          </label>
-
-          {/* Deduct Staged Coils Toggle */}
-          <label className="inline-flex cursor-pointer select-none items-center gap-1.5 font-semibold text-[#4a5568] dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={deductStagedCoils}
-              onChange={(e) => setDeductStagedCoils(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-[#b9c9d2] text-[#087eaf] focus:ring-[#087eaf]"
-            />
-            <span>
-              {isThai
-                ? `หักม้วนเตรียมเบิกออกแล้ว (${summary.currentStagedCoils} ม้วน)`
-                : `Deduct staged coils (${summary.currentStagedCoils})`}
-            </span>
-          </label>
-        </div>
       </section>
 
       {/* ===================================================================== */}
@@ -916,8 +835,8 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
             <Building2 size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
             <span>
               {isThai
-                ? `พื้นที่ว่างแยกตามกลุ่มอาคาร (ฐาน ${baseSlotsPerRow} ช่อง/แถว · ซ้อน ${stackTier} ชั้น)`
-                : `Space Availability by Building (${baseSlotsPerRow} slots/row · ${stackTier}-tier)`}
+                ? `พื้นที่ว่างแยกตามกลุ่มอาคาร (ฐาน ${baseSlotsPerRow} ช่อง/แถว)`
+                : `Space Availability by Building (${baseSlotsPerRow} slots/row)`}
             </span>
           </h3>
           {summary.unlocatedStockCoils > 0 && (
@@ -1027,7 +946,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
       ) : (
         <>
           {/* ================================================================= */}
-          {/* 3. Daily Capacity Projection Panel (Grouped by Deliv. Date)       */}
+          {/* 3. Daily Capacity Projection Table (7 Requested Columns)          */}
           {/* ================================================================= */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
@@ -1038,362 +957,511 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                     ? `วิเคราะห์พื้นที่รองรับรายวันตามกำหนดส่งมอบ (${summary.dailyPlan.length} วัน)`
                     : `Daily Space Adequacy Forecast (${summary.dailyPlan.length} Delivery Dates)`}
                 </h3>
+                <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                  {isThai ? "· คลิกแถวเพื่อกรองรายการด้านล่าง" : "· Click a row to filter details"}
+                </span>
               </div>
 
-              {(selectedDateFilter !== "ALL" || selectedTransportFilter !== "ALL") && (
+              {hasActiveTableFilters && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedDateFilter("ALL");
-                    setSelectedTransportFilter("ALL");
-                  }}
+                  onClick={handleResetFilters}
                   className={FIORI_BTN_COMPACT_SECONDARY}
                 >
                   <RotateCcw size={11} />
-                  <span>{isThai ? "ล้างตัวกรองวันที่/ขนส่ง" : "Reset filter"}</span>
+                  <span>{isThai ? "ล้างตัวกรอง" : "Reset filter"}</span>
                 </button>
               )}
             </div>
 
-            {/* Compact SSI Transport Breakdown Strip (Sea by Remark 2 vs Truck) */}
-            {summary.ssiTransportSummary.totalCoils > 0 && (
-              <div
-                className="flex flex-wrap items-center gap-1.5 border-b border-[#e5eaee] bg-[#fafcfd] px-3.5 py-1.5 dark:border-[#1e3a5f] dark:bg-[#0b172c]"
-                data-testid="ssi-transport-summary"
+            {/* 7-Column Compact SAP Fiori Daily Summary Table */}
+            <div className="overflow-x-auto">
+              <table
+                className="w-full border-collapse text-left text-[11.5px]"
+                data-testid="daily-summary-table"
               >
-                <span className="mr-0.5 text-[11px] font-bold text-[#4a5568] dark:text-slate-300">
-                  {isThai
-                    ? `สหวิริยาสตีล (${summary.ssiTransportSummary.totalCoils} ม้วน) แยกขนส่ง:`
-                    : `SSI (${summary.ssiTransportSummary.totalCoils} coils) Transport:`}
-                </span>
+                <thead className="border-b border-[#d9e0e5] bg-[#f2f5f7] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
+                  <tr>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "วันที่" : "Date"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      Vendor
+                    </th>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "ประเภทขนส่ง" : "Transport"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      Remark 2
+                    </th>
+                    <th className="!px-3 !py-2 !text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "ประเภทม้วน" : "Coil Type"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-right font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "จำนวน / Coil" : "Qty / Coil"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-right font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "น้ำหนัก / Ton" : "Weight / Ton"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  {summary.dailySummaryRows.map((row, rowIdx) => {
+                    const isSelected = isSummaryRowSelected(row);
+                    const isNewDateGroup = row.isFirstRowOfDate && rowIdx > 0;
 
-                {summary.ssiTransportSummary.seaTotalCoils > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedTransportFilter(
-                        selectedTransportFilter === "SEA_ALL" ? "ALL" : "SEA_ALL"
-                      )
-                    }
-                    className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                      selectedTransportFilter === "SEA_ALL"
-                        ? "border-[#087eaf] bg-[#087eaf] text-white"
-                        : "border-[#b9d9eb] bg-[#edf7fb] text-[#075985] hover:border-[#087eaf] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200"
-                    }`}
-                  >
-                    <Ship size={11} className="shrink-0" />
-                    <span>
-                      {isThai ? "ทางเรือ รวม" : "Sea Total"}{" "}
-                      {summary.ssiTransportSummary.seaTotalCoils} {isThai ? "ม้วน" : "c"} (
-                      {formatTons(summary.ssiTransportSummary.seaTotalWeightKg)}T)
-                    </span>
-                  </button>
-                )}
+                    return (
+                      <tr
+                        key={row.rowKey}
+                        onClick={() => handleToggleSummaryRowFilter(row)}
+                        className={`cursor-pointer transition-colors ${
+                          isNewDateGroup
+                            ? "border-t-2 border-[#cfdbe3] dark:border-[#24426b]"
+                            : ""
+                        } ${
+                          isSelected
+                            ? "bg-orange-50/80 dark:bg-orange-950/35"
+                            : "hover:bg-[#f5faff] dark:hover:bg-[#152544]"
+                        }`}
+                      >
+                        {/* Col 1: วันที่ */}
+                        <td className="!px-3 !py-2 !text-left whitespace-nowrap align-middle">
+                          <span
+                            className={`font-mono tabular-nums ${
+                              row.isFirstRowOfDate
+                                ? "font-bold text-[#1d2d3e] dark:text-white"
+                                : "font-medium text-[#6a6d70] dark:text-slate-400"
+                            }`}
+                          >
+                            {row.delivDateDisplay}
+                          </span>
+                        </td>
 
-                {summary.ssiTransportSummary.seaGroupsByRemark2.map((g) => {
-                  const key = `SEA::${g.remark2Name}`;
-                  const active = selectedTransportFilter === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSelectedTransportFilter(active ? "ALL" : key)}
-                      className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                        active
-                          ? "border-indigo-600 bg-indigo-600 text-white"
-                          : "border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-200"
-                      }`}
+                        {/* Col 2: Vendor */}
+                        <td className="!px-3 !py-2 !text-left align-middle">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleSummaryRowFilter(row);
+                            }}
+                            aria-pressed={isSelected}
+                            className="text-left !text-[11.5px] font-semibold text-[#1d2d3e] hover:text-orange-600 dark:text-white dark:hover:text-orange-300 cursor-pointer"
+                          >
+                            {row.vendorName}
+                          </button>
+                        </td>
+
+                        {/* Col 3: ประเภทขนส่ง */}
+                        <td className="!px-3 !py-2 !text-left whitespace-nowrap align-middle">
+                          {row.isSsi && row.transportMode === "sea" ? (
+                            <span className="inline-flex items-center gap-1 rounded-[3px] border border-sky-300 bg-sky-100 px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-sky-900 dark:border-sky-700 dark:bg-sky-950/75 dark:text-sky-200">
+                              <Ship size={10} />
+                              <span>{isThai ? "ทางเรือ" : "Sea"}</span>
+                            </span>
+                          ) : row.isSsi && row.transportMode === "truck" ? (
+                            <span className="inline-flex items-center gap-1 rounded-[3px] border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-amber-900 dark:border-amber-700 dark:bg-amber-950/75 dark:text-amber-200">
+                              <Truck size={10} />
+                              <span>{isThai ? "ทางรถ" : "Truck"}</span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-500">-</span>
+                          )}
+                        </td>
+
+                        {/* Col 4: Remark 2 */}
+                        <td className="!px-3 !py-2 !text-left whitespace-nowrap align-middle">
+                          {row.remark2Name ? (
+                            <span className="font-mono text-[11px] font-semibold text-[#1d2d3e] dark:text-sky-200">
+                              {row.remark2Name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-500">-</span>
+                          )}
+                        </td>
+
+                        {/* Col 5: ประเภทม้วน (GI / HRC from Remark 1) */}
+                        <td className="!px-3 !py-2 !text-center whitespace-nowrap align-middle">
+                          <span
+                            className={`inline-flex min-w-[38px] items-center justify-center rounded-[3px] border px-1.5 py-0.5 font-mono text-[10.5px] font-bold leading-none ${
+                              row.coilType === "GI"
+                                ? "border-teal-300 bg-teal-100 text-teal-900 dark:border-teal-700 dark:bg-teal-950/75 dark:text-teal-200"
+                                : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800/85 dark:text-slate-200"
+                            }`}
+                          >
+                            {row.coilType}
+                          </span>
+                        </td>
+
+                        {/* Col 6: จำนวน / Coil */}
+                        <td className="!px-3 !py-2 !text-right font-mono font-bold whitespace-nowrap text-[#1d2d3e] tabular-nums align-middle dark:text-white">
+                          {formatNumber(row.totalCoils)}
+                        </td>
+
+                        {/* Col 7: น้ำหนัก / Ton */}
+                        <td className="!px-3 !py-2 !text-right font-mono font-bold whitespace-nowrap text-orange-700 tabular-nums align-middle dark:text-orange-300">
+                          {formatTons(row.totalWeightKg)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="border-t-2 border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="!px-3 !py-2 !text-right text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100"
                     >
-                      <Ship
-                        size={11}
-                        className={active ? "shrink-0 text-white" : "shrink-0 text-[#087eaf] dark:text-sky-400"}
-                      />
-                      <span>
-                        {isThai ? "ทางเรือ" : "Sea"} · <strong>{g.remark2Name}</strong> (
-                        {g.totalCoils} {isThai ? "ม้วน" : "c"} · {formatTons(g.totalWeightKg)}T)
-                      </span>
-                    </button>
-                  );
-                })}
-
-                {summary.ssiTransportSummary.truckTotalCoils > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedTransportFilter(
-                        selectedTransportFilter === "TRUCK" ? "ALL" : "TRUCK"
-                      )
-                    }
-                    className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                      selectedTransportFilter === "TRUCK"
-                        ? "border-amber-600 bg-amber-600 text-white"
-                        : "border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-500 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
-                    }`}
-                  >
-                    <Truck size={11} className="shrink-0" />
-                    <span>
-                      {isThai ? "ทางรถ" : "Truck"} {summary.ssiTransportSummary.truckTotalCoils}{" "}
-                      {isThai ? "ม้วน" : "c"} (
-                      {formatTons(summary.ssiTransportSummary.truckTotalWeightKg)}T)
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Daily Forecast Grid */}
-            <div className="grid grid-cols-1 gap-2 p-3 md:grid-cols-2 xl:grid-cols-3">
-              {summary.dailyPlan.map((day) => {
-                const badge = getStatusBadgeStyle(day.status);
-                const isSelected = selectedDateFilter === day.delivDateYmd;
-                const barWidth = Math.min(100, Math.max(0, day.utilizationPct));
-
-                return (
-                  <div
-                    key={day.delivDateYmd}
-                    data-testid={`daily-plan-card-${day.delivDateYmd}`}
-                    className={`rounded-[5px] border p-2.5 transition-all ${
-                      isSelected
-                        ? "border-orange-500 bg-orange-50/40 ring-1 ring-orange-500/30 dark:bg-orange-950/20"
-                        : "border-[#d9e0e5] bg-[#fbfcfd] hover:border-[#9eb4c4] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:hover:border-sky-700"
-                    }`}
-                  >
-                    {/* Card Header */}
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedDateFilter(isSelected ? "ALL" : day.delivDateYmd)
-                        }
-                        className="group min-w-0 flex-1 text-left !text-[12px] cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[13px] font-bold text-[#1d2d3e] tabular-nums group-hover:text-orange-600 dark:text-white dark:group-hover:text-orange-400">
-                            {day.delivDateDisplay}
-                          </span>
-                          <span
-                            className={`inline-flex items-center rounded-[3px] border px-1.5 py-0.5 text-[10px] font-bold leading-none ${badge.bg}`}
-                          >
-                            {day.status === "overflow"
-                              ? isThai
-                                ? `ขาด ${formatNumber(day.shortageSlots)} ช่อง`
-                                : `-${formatNumber(day.shortageSlots)}`
-                              : isThai
-                              ? badge.labelTh
-                              : badge.labelEn}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
-                          {isThai ? "รอเข้า" : "Pending"}{" "}
-                          <strong className="font-mono text-orange-700 tabular-nums dark:text-orange-300">
-                            {formatNumber(day.pendingCoils)} {isThai ? "ม้วน" : "coils"}
-                          </strong>{" "}
-                          ({formatTons(day.pendingWeightKg)} {isThai ? "ตัน" : "T"})
-                          {day.alreadyReceivedCoils > 0 && (
-                            <span className="ml-1 font-semibold text-[#107e3e] dark:text-emerald-400">
-                              · {isThai ? "รับแล้ว" : "Rcvd"} {day.alreadyReceivedCoils}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-
-                      {/* Delete single date batch */}
-                      {confirmDeleteDate === day.delivDateYmd ? (
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDateBatch(day.delivDateYmd)}
-                            className="inline-flex h-[22px] items-center rounded-[3px] bg-rose-600 px-2 !text-[10.5px] font-bold leading-none text-white cursor-pointer"
-                          >
-                            {isThai ? "ลบ" : "Del"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteDate(null)}
-                            className="inline-flex h-[22px] items-center rounded-[3px] px-1.5 !text-[10.5px] font-semibold leading-none text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                          >
-                            {isThai ? "ยกเลิก" : "No"}
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteDate(day.delivDateYmd)}
-                          aria-label={
-                            isThai
-                              ? `ลบแผนวันที่ ${day.delivDateDisplay}`
-                              : `Delete plan for ${day.delivDateDisplay}`
-                          }
-                          title={isThai ? "ลบแผนวันนี้" : "Delete date batch"}
-                          className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[4px] text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Cumulative Space Progress Bar */}
-                    <div className="mt-2">
-                      <div className="mb-1 flex items-center justify-between text-[10.5px]">
-                        <span className="text-[#4a5568] tabular-nums dark:text-slate-300">
-                          {isThai ? "สะสมหลังรับเข้า:" : "Projected:"}{" "}
-                          <strong className="font-mono text-[#1d2d3e] dark:text-white">
-                            {formatNumber(day.projectedOccupiedCoils)}
-                          </strong>{" "}
-                          / {formatNumber(summary.effectiveCapacitySlots)} ({day.utilizationPct}%)
-                        </span>
-                        <span
-                          className={`font-mono font-bold tabular-nums ${
-                            day.freeSlotsAfterDay < 0
-                              ? "text-[#bb0000] dark:text-rose-400"
-                              : "text-[#107e3e] dark:text-emerald-400"
-                          }`}
-                        >
-                          {day.freeSlotsAfterDay >= 0
-                            ? isThai
-                              ? `ว่าง ${formatNumber(day.freeSlotsAfterDay)} ช่อง`
-                              : `${formatNumber(day.freeSlotsAfterDay)} free`
-                            : isThai
-                            ? `ล้น ${formatNumber(day.shortageSlots)} ช่อง`
-                            : `Over ${formatNumber(day.shortageSlots)}`}
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e5eaee] dark:bg-slate-800">
-                        <div
-                          className={`h-full rounded-full transition-all ${badge.bar}`}
-                          style={{ width: `${barWidth}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Vendors Breakdown */}
-                    <div className="mt-2 space-y-1">
-                      {day.vendors.slice(0, 5).map((v) => (
-                        <div
-                          key={`${v.vendorCode}-${v.vendorName}`}
-                          className="rounded-[4px] border border-[#e5eaee] bg-white px-2 py-1 text-[10.5px] dark:border-[#1e3a5f] dark:bg-[#111e38]"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
-                              {v.vendorName}
-                            </span>
-                            <span className="shrink-0 font-mono font-bold text-[#1d2d3e] tabular-nums dark:text-white">
-                              {v.totalCoils} {isThai ? "ม้วน" : "c"} · {formatTons(v.totalWeightKg)}T
-                            </span>
-                          </div>
-
-                          {/* SSI Transport Mode Breakdown (Sea split by Remark 2 vs Truck) */}
-                          {v.isSsi && v.transportBreakdown.length > 0 && (
-                            <div className="mt-1 space-y-1 border-t border-[#e5eaee] pt-1 dark:border-[#1e3a5f]/80">
-                              {v.transportBreakdown.map((g) => {
-                                const filterKey =
-                                  g.mode === "sea" ? `SEA::${g.remark2Name}` : "TRUCK";
-                                const isGroupActive =
-                                  selectedDateFilter === day.delivDateYmd &&
-                                  selectedTransportFilter === filterKey;
-                                return (
-                                  <button
-                                    key={filterKey}
-                                    type="button"
-                                    onClick={() => {
-                                      if (isGroupActive) {
-                                        setSelectedTransportFilter("ALL");
-                                      } else {
-                                        setSelectedDateFilter(day.delivDateYmd);
-                                        setSelectedTransportFilter(filterKey);
-                                      }
-                                    }}
-                                    className={`flex h-[22px] w-full items-center justify-between gap-1.5 rounded-[3px] px-1.5 !text-[10.5px] leading-none transition-colors cursor-pointer ${
-                                      isGroupActive
-                                        ? g.mode === "sea"
-                                          ? "bg-[#087eaf] text-white"
-                                          : "bg-amber-600 text-white"
-                                        : g.mode === "sea"
-                                        ? "bg-[#edf7fb] text-[#075985] hover:bg-[#dff1fa] dark:bg-sky-950/45 dark:text-sky-200 dark:hover:bg-sky-950/75"
-                                        : "bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:bg-amber-950/75"
-                                    }`}
-                                  >
-                                    <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                                      {g.mode === "sea" ? (
-                                        <Ship size={10} className="shrink-0" />
-                                      ) : (
-                                        <Truck size={10} className="shrink-0" />
-                                      )}
-                                      <span className="shrink-0 font-bold">
-                                        {isThai ? g.labelTh : g.labelEn}
-                                      </span>
-                                      {g.mode === "sea" && g.remark2Name && (
-                                        <span className="truncate font-mono font-semibold opacity-95">
-                                          · {g.remark2Name}
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="shrink-0 font-mono font-bold tabular-nums">
-                                      {g.totalCoils} {isThai ? "ม้วน" : "c"} ·{" "}
-                                      {formatTons(g.totalWeightKg)}T
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {day.vendors.length > 5 && (
-                        <div className="pl-1 text-[10px] text-[#6a6d70] dark:text-slate-400">
-                          + {day.vendors.length - 5} {isThai ? "ผู้ขายอื่น" : "more vendors"}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Quick Bulk Door Assignment */}
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#e5eaee] pt-2 dark:border-[#1e3a5f]">
-                      <div className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-                        <span>{isThai ? "จัดสรรประตู:" : "Assign door:"}</span>
-                        {Object.entries(day.assignedByDoor).map(([door, count]) => (
-                          <span
-                            key={door}
-                            className="inline-flex items-center rounded-[3px] bg-[#edf7fb] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#075985] dark:bg-sky-950/70 dark:text-sky-200"
-                          >
-                            {door}:{count}
-                          </span>
-                        ))}
-                      </div>
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value === "__CLEAR__") {
-                            void handleBulkAssignDateDoor(day.delivDateYmd, "");
-                          } else if (e.target.value) {
-                            void handleBulkAssignDateDoor(day.delivDateYmd, e.target.value);
-                          }
-                        }}
-                        aria-label={
-                          isThai
-                            ? `จัดสรรประตูให้แผนวันที่ ${day.delivDateDisplay}`
-                            : `Bulk assign door for ${day.delivDateDisplay}`
-                        }
-                        className="h-[26px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold text-[#1d2d3e] cursor-pointer focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200"
-                      >
-                        <option value="">{isThai ? "-- เลือกประตู --" : "-- Door --"}</option>
-                        {INBOUND_ALL_DOORS.map((door) => (
-                          <option key={door} value={door}>
-                            {isThai ? `ประตู ${door}` : `Door ${door}`}
-                          </option>
-                        ))}
-                        <option value="__CLEAR__">
-                          {isThai ? "ล้างประตูที่จัดสรร" : "Clear assignment"}
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-                );
-              })}
+                      {isThai
+                        ? `รวมทั้งหมด (${summary.dailyPlan.length} วันส่งมอบ)`
+                        : `Grand Total (${summary.dailyPlan.length} Dates)`}
+                    </td>
+                    <td className="!px-3 !py-2 !text-right font-mono text-[12px] font-bold whitespace-nowrap text-[#1d2d3e] tabular-nums dark:text-white">
+                      {formatNumber(summary.totalPlannedCoils)}
+                    </td>
+                    <td className="!px-3 !py-2 !text-right font-mono text-[12px] font-bold whitespace-nowrap text-orange-700 tabular-nums dark:text-orange-300">
+                      {formatTons(summary.totalPlannedWeightKg)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
           </section>
 
           {/* ================================================================= */}
-          {/* 4. SAP ZMMR010 Detailed Inbound Table Panel                       */}
+          {/* 3.5 Vendor Inbound Receiving & Remaining Progress Panel           */}
+          {/* ================================================================= */}
+          <section className={FIORI_PANEL}>
+            <div className={FIORI_PANEL_HEADER}>
+              <div className="flex flex-wrap items-center gap-2">
+                <PackageCheck size={14} className="text-[#107e3e] dark:text-emerald-400" />
+                <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white">
+                  {isThai
+                    ? `สรุปรายการรับเข้า Inbound และยอดคงเหลือแยกตาม Vendor (${vendorProgress.rows.length} รายการ)`
+                    : `Vendor Inbound Receiving & Remaining Summary (${vendorProgress.rows.length} Groups)`}
+                </h3>
+                <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                  {isThai ? "· คลิกแถวเพื่อกรองรายการด้านล่าง" : "· Click a row to filter details"}
+                </span>
+              </div>
+
+              {/* Compact Date Range Filter */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#4a5568] dark:text-slate-300">
+                  {isThai ? "ช่วงวันที่:" : "Date Range:"}
+                </span>
+                <input
+                  type="date"
+                  value={vendorDateFrom}
+                  min={vendorProgress.minDateYmd || undefined}
+                  max={vendorProgress.maxDateYmd || undefined}
+                  onChange={(e) => setVendorDateFrom(e.target.value)}
+                  aria-label={isThai ? "วันที่เริ่มต้น (สรุปตาม Vendor)" : "Vendor summary start date"}
+                  className="h-[26px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 font-mono !text-[11px] font-semibold text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]"
+                />
+                <span className="text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                  –
+                </span>
+                <input
+                  type="date"
+                  value={vendorDateTo}
+                  min={vendorProgress.minDateYmd || undefined}
+                  max={vendorProgress.maxDateYmd || undefined}
+                  onChange={(e) => setVendorDateTo(e.target.value)}
+                  aria-label={isThai ? "วันที่สิ้นสุด (สรุปตาม Vendor)" : "Vendor summary end date"}
+                  className="h-[26px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 font-mono !text-[11px] font-semibold text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]"
+                />
+                {(vendorDateFrom || vendorDateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVendorDateFrom("");
+                      setVendorDateTo("");
+                    }}
+                    className={FIORI_BTN_COMPACT_SECONDARY}
+                  >
+                    <RotateCcw size={11} />
+                    <span>{isThai ? "ล้างช่วงวันที่" : "Clear Dates"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table
+                className="w-full border-collapse text-left text-[11.5px]"
+                data-testid="vendor-receiving-progress-table"
+              >
+                <thead className="border-b border-[#d9e0e5] bg-[#f2f5f7] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
+                  <tr>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      Vendor
+                    </th>
+                    <th className="!px-3 !py-2 !text-right font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "แจ้งเข้าทั้งหมด (Coil / Ton)" : "Planned (Coil / Ton)"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-right font-bold whitespace-nowrap text-[#107e3e] dark:text-emerald-400">
+                      {isThai ? "รับเข้าแล้ว (Coil / Ton)" : "Received (Coil / Ton)"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-right font-bold whitespace-nowrap text-orange-700 dark:text-orange-300">
+                      {isThai ? "คงเหลือค้างรับ (Coil / Ton)" : "Remaining (Coil / Ton)"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "ความคืบหน้า" : "Progress"}
+                    </th>
+                    <th className="!px-3 !py-2 !text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "สถานะ" : "Status"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  {vendorProgress.rows.map((v) => {
+                    const targetTransport =
+                      v.isSsi && v.transportMode === "sea"
+                        ? "SEA_ALL"
+                        : v.isSsi && v.transportMode === "truck"
+                        ? "TRUCK"
+                        : "ALL";
+                    const isVendorSelected =
+                      selectedVendorFilter === v.vendorName &&
+                      selectedTransportFilter === targetTransport;
+                    const toggleVendorRowFilter = () => {
+                      if (isVendorSelected) {
+                        setSelectedVendorFilter("ALL");
+                        setSelectedTransportFilter("ALL");
+                      } else {
+                        setSelectedVendorFilter(v.vendorName);
+                        setSelectedDateFilter("ALL");
+                        setSelectedTransportFilter(targetTransport);
+                        setSelectedCoilTypeFilter("ALL");
+                      }
+                      setCurrentPage(1);
+                    };
+                    const barColor =
+                      v.status === "completed"
+                        ? "bg-emerald-500"
+                        : v.status === "partial"
+                        ? "bg-[#087eaf] dark:bg-sky-400"
+                        : "bg-slate-300 dark:bg-slate-700";
+
+                    return (
+                      <tr
+                        key={v.vendorKey}
+                        onClick={toggleVendorRowFilter}
+                        className={`cursor-pointer transition-colors ${
+                          isVendorSelected
+                            ? "bg-orange-50/80 dark:bg-orange-950/35"
+                            : "hover:bg-[#f5faff] dark:hover:bg-[#152544]"
+                        }`}
+                      >
+                        {/* Col 1: Vendor (with SSI Sea/Truck split badge) */}
+                        <td className="!px-3 !py-2 !text-left align-middle">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleVendorRowFilter();
+                              }}
+                              aria-pressed={isVendorSelected}
+                              className="text-left !text-[11.5px] font-semibold text-[#1d2d3e] hover:text-orange-600 dark:text-white dark:hover:text-orange-300 cursor-pointer"
+                            >
+                              {v.vendorName}
+                            </button>
+                            {v.isSsi && v.transportMode === "sea" && (
+                              <span className="inline-flex items-center gap-1 rounded-[3px] border border-sky-300 bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-sky-900 dark:border-sky-700 dark:bg-sky-950/75 dark:text-sky-200">
+                                <Ship size={10} />
+                                <span>{isThai ? "ทางเรือ" : "Sea"}</span>
+                              </span>
+                            )}
+                            {v.isSsi && v.transportMode === "truck" && (
+                              <span className="inline-flex items-center gap-1 rounded-[3px] border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-900 dark:border-amber-700 dark:bg-amber-950/75 dark:text-amber-200">
+                                <Truck size={10} />
+                                <span>{isThai ? "ทางรถ" : "Truck"}</span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Col 2: แจ้งเข้าทั้งหมด */}
+                        <td className="!px-3 !py-2 text-right whitespace-nowrap align-middle tabular-nums">
+                          <div className="font-mono font-bold text-[#1d2d3e] dark:text-white">
+                            {formatNumber(v.plannedCoils)}{" "}
+                            <span className="font-sans text-[10.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                              {isThai ? "ม้วน" : "c"}
+                            </span>
+                          </div>
+                          <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                            {formatTons(v.plannedWeightKg)} {isThai ? "ตัน" : "T"}
+                          </div>
+                        </td>
+
+                        {/* Col 3: รับเข้าแล้ว */}
+                        <td className="!px-3 !py-2 text-right whitespace-nowrap align-middle tabular-nums">
+                          <div
+                            className={`font-mono font-bold ${
+                              v.receivedCoils > 0
+                                ? "text-[#107e3e] dark:text-emerald-400"
+                                : "text-slate-400 dark:text-slate-500"
+                            }`}
+                          >
+                            {formatNumber(v.receivedCoils)}{" "}
+                            <span className="font-sans text-[10.5px] font-medium opacity-80">
+                              {isThai ? "ม้วน" : "c"}
+                            </span>
+                          </div>
+                          <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                            {formatTons(v.receivedWeightKg)} {isThai ? "ตัน" : "T"}
+                          </div>
+                        </td>
+
+                        {/* Col 4: คงเหลือค้างรับ */}
+                        <td className="!px-3 !py-2 text-right whitespace-nowrap align-middle tabular-nums">
+                          <div
+                            className={`font-mono font-bold ${
+                              v.pendingCoils > 0
+                                ? "text-orange-700 dark:text-orange-300"
+                                : "text-[#107e3e] dark:text-emerald-400"
+                            }`}
+                          >
+                            {formatNumber(v.pendingCoils)}{" "}
+                            <span className="font-sans text-[10.5px] font-medium opacity-80">
+                              {isThai ? "ม้วน" : "c"}
+                            </span>
+                          </div>
+                          <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                            {formatTons(v.pendingWeightKg)} {isThai ? "ตัน" : "T"}
+                          </div>
+                        </td>
+
+                        {/* Col 5: ความคืบหน้า */}
+                        <td className="w-[155px] !px-3 !py-2 align-middle">
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e5eaee] dark:bg-slate-800">
+                              <div
+                                className={`h-full rounded-full transition-all ${barColor}`}
+                                style={{ width: `${Math.min(100, Math.max(0, v.completionPct))}%` }}
+                              />
+                            </div>
+                            <span className="w-10 text-right font-mono text-[11px] font-bold text-[#1d2d3e] tabular-nums dark:text-slate-200">
+                              {v.completionPct.toFixed(1)}%
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Col 6: สถานะ */}
+                        <td className="!px-3 !py-2 text-center whitespace-nowrap align-middle">
+                          {v.status === "completed" ? (
+                            <span className="inline-flex items-center gap-1 rounded-[3px] border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/75 dark:text-emerald-200">
+                              <CheckCircle2 size={10} />
+                              <span>{isThai ? "รับครบแล้ว" : "Completed"}</span>
+                            </span>
+                          ) : v.status === "partial" ? (
+                            <span className="inline-flex items-center rounded-[3px] border border-sky-300 bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-sky-900 dark:border-sky-700 dark:bg-sky-950/75 dark:text-sky-200">
+                              {isThai ? "กำลังรับเข้า" : "In Progress"}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-[3px] border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-900 dark:border-amber-700 dark:bg-amber-950/75 dark:text-amber-200">
+                              {isThai ? "รอรับเข้า" : "Pending"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {vendorProgress.rows.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-4 py-6 text-center text-[12px] text-[#6a6d70] dark:text-slate-400"
+                      >
+                        {isThai
+                          ? "ไม่พบข้อมูลแผน Inbound ในช่วงวันที่ที่เลือก"
+                          : "No inbound plans found in the selected date range"}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {vendorProgress.rows.length > 0 && (
+                  <tfoot className="border-t-2 border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                    <tr>
+                      <td className="!px-3 !py-2 !text-left text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                        {isThai
+                          ? `รวมทั้งหมด (${vendorProgress.rows.length} รายการ)`
+                          : `Grand Total (${vendorProgress.rows.length} Groups)`}
+                      </td>
+                      <td className="!px-3 !py-2 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-mono text-[12px] font-bold text-[#1d2d3e] dark:text-white">
+                          {formatNumber(vendorProgress.totalPlannedCoils)}{" "}
+                          <span className="font-sans text-[10.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                            {isThai ? "ม้วน" : "c"}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                          {formatTons(vendorProgress.totalPlannedWeightKg)}{" "}
+                          {isThai ? "ตัน" : "T"}
+                        </div>
+                      </td>
+                      <td className="!px-3 !py-2 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-mono text-[12px] font-bold text-[#107e3e] dark:text-emerald-400">
+                          {formatNumber(vendorProgress.totalReceivedCoils)}{" "}
+                          <span className="font-sans text-[10.5px] font-medium opacity-80">
+                            {isThai ? "ม้วน" : "c"}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                          {formatTons(vendorProgress.totalReceivedWeightKg)}{" "}
+                          {isThai ? "ตัน" : "T"}
+                        </div>
+                      </td>
+                      <td className="!px-3 !py-2 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-mono text-[12px] font-bold text-orange-700 dark:text-orange-300">
+                          {formatNumber(vendorProgress.totalPendingCoils)}{" "}
+                          <span className="font-sans text-[10.5px] font-medium opacity-80">
+                            {isThai ? "ม้วน" : "c"}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                          {formatTons(vendorProgress.totalPendingWeightKg)}{" "}
+                          {isThai ? "ตัน" : "T"}
+                        </div>
+                      </td>
+                      <td className="!px-3 !py-2 align-middle">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e5eaee] dark:bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(0, vendorProgress.overallCompletionPct)
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <span className="w-10 text-right font-mono text-[11px] font-bold text-[#1d2d3e] tabular-nums dark:text-white">
+                            {vendorProgress.overallCompletionPct.toFixed(1)}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="!px-3 !py-2 text-center font-mono text-[10.5px] font-semibold text-[#6a6d70] tabular-nums dark:text-slate-400">
+                        {vendorDateFrom || vendorDateTo
+                          ? `${vendorDateFrom ? formatYmdToThaiDisplay(vendorDateFrom) : "..."} – ${
+                              vendorDateTo ? formatYmdToThaiDisplay(vendorDateTo) : "..."
+                            }`
+                          : isThai
+                          ? "ทุกวัน"
+                          : "All Dates"}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          </section>
+
+          {/* ================================================================= */}
+          {/* 4. SAP ZMMR010 Detailed Inbound Table Panel (10 Rows / Page)      */}
           {/* ================================================================= */}
           <section className={FIORI_PANEL}>
             {/* Panel Header (Matches TransportOperations Table Panel Header) */}
@@ -1432,7 +1500,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
 
             {/* Uniform 30px Compact Filter Toolbar (Matches TransportOperations) */}
             <div className="flex flex-wrap items-center gap-2 border-b border-[#d9e0e5] bg-white px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0f1d36]">
-              <div className="relative min-w-[200px] flex-1 max-w-[320px]">
+              <div className="relative min-w-[200px] flex-1 max-w-[300px]">
                 <Search
                   size={13}
                   className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#6a6d70] dark:text-slate-400"
@@ -1470,7 +1538,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                   value={selectedVendorFilter}
                   onChange={(e) => setSelectedVendorFilter(e.target.value)}
                   aria-label={isThai ? "กรองตามผู้ขาย" : "Filter by vendor"}
-                  className={`${FIORI_CONTROL_SELECT} max-w-[210px]`}
+                  className={`${FIORI_CONTROL_SELECT} max-w-[200px]`}
                 >
                   <option value="ALL">{isThai ? "ทุกผู้ขาย (Vendor)" : "All Vendors"}</option>
                   {vendorOptions.map((v) => (
@@ -1485,7 +1553,7 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                     value={selectedTransportFilter}
                     onChange={(e) => setSelectedTransportFilter(e.target.value)}
                     aria-label={isThai ? "กรองตามประเภทขนส่ง สหวิริยา" : "Filter by SSI transport mode"}
-                    className={`${FIORI_CONTROL_SELECT} max-w-[210px]`}
+                    className={`${FIORI_CONTROL_SELECT} max-w-[195px]`}
                   >
                     <option value="ALL">{isThai ? "ทุกประเภทขนส่ง" : "All Transport"}</option>
                     {summary.ssiTransportSummary.seaTotalCoils > 0 && (
@@ -1513,6 +1581,19 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                 )}
 
                 <select
+                  value={selectedCoilTypeFilter}
+                  onChange={(e) =>
+                    setSelectedCoilTypeFilter(e.target.value as "ALL" | InboundCoilType)
+                  }
+                  aria-label={isThai ? "กรองตามประเภทม้วน" : "Filter by coil type"}
+                  className={FIORI_CONTROL_SELECT}
+                >
+                  <option value="ALL">{isThai ? "ทุกประเภทม้วน" : "All Coil Types"}</option>
+                  <option value="GI">GI</option>
+                  <option value="HRC">HRC</option>
+                </select>
+
+                <select
                   value={selectedArrivalFilter}
                   onChange={(e) =>
                     setSelectedArrivalFilter(
@@ -1529,60 +1610,63 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
               </div>
             </div>
 
-            {/* Compact Data Table (Aligned with TransportOperations + 5 Orange Key Columns) */}
-            <div className="max-h-[520px] overflow-x-auto overflow-y-auto">
-              <table className="w-full border-collapse text-left text-[11.5px]">
-                <thead className="sticky top-0 z-10 border-b border-[#d9e0e5] bg-[#f2f5f7] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
+            {/* Compact Data Table (10 Rows Per Page + 5 Orange Key Columns, No Door Column) */}
+            <div className="overflow-x-auto">
+              <table
+                className="w-full border-collapse text-left text-[11.5px]"
+                data-testid="zmmr010-detail-table"
+              >
+                <thead className="border-b border-[#d9e0e5] bg-[#f2f5f7] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
                   <tr>
-                    <th className="!px-2 !py-2 text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       #
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
                       Deliv. Date
                     </th>
                     <th
-                      className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500"
+                      className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500"
                       title="Account Number of Vendor or Creditor"
                     >
                       {isThai ? "ผู้ขาย (Vendor)" : "Vendor"}
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
                       Coil
                     </th>
-                    <th className="!px-2.5 !py-2 text-right font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
+                    <th className="!px-2.5 !py-2 !text-right font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
                       GR Weight
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap !bg-orange-100/90 !text-orange-900 border-b-2 border-orange-400 dark:!bg-orange-950/75 dark:!text-orange-200 dark:border-orange-500">
                       {isThai ? "Remark 2 / ขนส่ง" : "Remark 2 / Transport"}
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2 !py-2 !text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "ประเภทม้วน" : "Type"}
+                    </th>
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       PO / Item
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       Material / Short Text
                     </th>
-                    <th className="!px-2.5 !py-2 text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2.5 !py-2 !text-left font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       Remark 1 / Job
                     </th>
-                    <th className="!px-2 !py-2 text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2 !py-2 !text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       {isThai ? "สถานะ" : "Status"}
                     </th>
-                    <th className="!px-2 !py-2 text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
-                      {isThai ? "ประตู" : "Door"}
-                    </th>
-                    <th className="!px-2 !py-2 text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
+                    <th className="!px-2 !py-2 !text-center font-bold whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                       {isThai ? "ลบ" : "Del"}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
-                  {filteredItems.map((row, idx) => (
+                  {pagination.pageItems.map((row, idx) => (
                     <tr
                       key={row.id}
                       className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
                     >
                       <td className="!px-2 !py-1.5 font-mono text-[11px] text-[#6a6d70] tabular-nums dark:text-slate-400">
-                        {idx + 1}
+                        {pagination.startIndex + idx}
                       </td>
 
                       {/* Highlighted 1: Deliv. Date */}
@@ -1647,6 +1731,19 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                         )}
                       </td>
 
+                      {/* Coil Type (GI / HRC) */}
+                      <td className="!px-2 !py-1.5 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex min-w-[36px] items-center justify-center rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none ${
+                            row.coilType === "GI"
+                              ? "border-teal-300 bg-teal-100 text-teal-900 dark:border-teal-700 dark:bg-teal-950/75 dark:text-teal-200"
+                              : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800/85 dark:text-slate-200"
+                          }`}
+                        >
+                          {row.coilType}
+                        </span>
+                      </td>
+
                       {/* Supporting: Purch.Doc / Item */}
                       <td className="!px-2.5 !py-1.5 font-mono whitespace-nowrap text-[#4a5568] dark:text-slate-300">
                         {row.purchDoc || "-"}
@@ -1705,28 +1802,6 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                         )}
                       </td>
 
-                      {/* Inline Target Door Assignment */}
-                      <td className="!px-2 !py-1.5 text-center whitespace-nowrap">
-                        <select
-                          value={row.assignedDoor || ""}
-                          onChange={(e) => void handleAssignItemDoor(row.id, e.target.value)}
-                          disabled={row.arrivalStatus !== "pending"}
-                          aria-label={
-                            isThai
-                              ? `เลือกประตูจัดเก็บสำหรับม้วน ${row.coilNo}`
-                              : `Select target door for coil ${row.coilNo}`
-                          }
-                          className="h-[24px] rounded-[4px] border border-[#b9c9d2] bg-white px-1.5 !text-[11px] font-bold text-[#1d2d3e] cursor-pointer disabled:opacity-50 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100"
-                        >
-                          <option value="">-</option>
-                          {INBOUND_ALL_DOORS.map((door) => (
-                            <option key={door} value={door}>
-                              {door}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-
                       {/* Delete Row */}
                       <td className="!px-2 !py-1.5 text-center">
                         <button
@@ -1757,6 +1832,106 @@ export const CoilInboundPlanView: React.FC<CoilInboundPlanViewProps> = ({
                 </tbody>
               </table>
             </div>
+
+            {/* Compact SAP Fiori Pagination Bar (Nextpage · 10 Rows/Page) */}
+            {filteredItems.length > 0 && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]"
+                data-testid="zmmr010-pagination"
+              >
+                <div className="text-[11px] font-medium text-[#4a5568] tabular-nums dark:text-slate-300">
+                  {isThai
+                    ? `แสดง ${formatNumber(pagination.startIndex)}–${formatNumber(
+                        pagination.endIndex
+                      )} จาก ${formatNumber(
+                        pagination.totalItems
+                      )} รายการ (${DETAIL_PAGE_SIZE} รายการ/หน้า)`
+                    : `Showing ${formatNumber(pagination.startIndex)}–${formatNumber(
+                        pagination.endIndex
+                      )} of ${formatNumber(pagination.totalItems)} (${DETAIL_PAGE_SIZE}/page)`}
+                </div>
+
+                <nav
+                  aria-label={isThai ? "แบ่งหน้าตาราง SAP ZMMR010" : "SAP ZMMR010 pagination"}
+                  className="flex items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(1)}
+                    disabled={pagination.currentPage <= 1}
+                    aria-label={isThai ? "หน้าแรก" : "First page"}
+                    className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white !text-[11px] font-semibold text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-300 dark:hover:border-sky-400 cursor-pointer"
+                  >
+                    <ChevronsLeft size={13} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={pagination.currentPage <= 1}
+                    className="inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-300 dark:hover:border-sky-400 cursor-pointer"
+                  >
+                    <ChevronLeft size={12} />
+                    <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                  </button>
+
+                  <div className="flex items-center gap-0.5 px-0.5">
+                    {pageNumbers.map((item, idx) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`el-${idx}`}
+                          className="px-1.5 text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setCurrentPage(item)}
+                          aria-current={item === pagination.currentPage ? "page" : undefined}
+                          className={`inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[4px] border px-1.5 font-mono !text-[11px] font-bold leading-none tabular-nums transition-colors cursor-pointer ${
+                            item === pagination.currentPage
+                              ? "border-[#087eaf] bg-[#087eaf] text-white"
+                              : "border-[#b9c9d2] bg-white text-[#1d2d3e] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200 dark:hover:border-sky-400"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))
+                    }
+                    disabled={pagination.currentPage >= pagination.totalPages}
+                    className="inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-300 dark:hover:border-sky-400 cursor-pointer"
+                  >
+                    <span>{isThai ? "ถัดไป" : "Next"}</span>
+                    <ChevronRight size={12} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(pagination.totalPages)}
+                    disabled={pagination.currentPage >= pagination.totalPages}
+                    aria-label={isThai ? "หน้าสุดท้าย" : "Last page"}
+                    className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white !text-[11px] font-semibold text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-300 dark:hover:border-sky-400 cursor-pointer"
+                  >
+                    <ChevronsRight size={13} />
+                  </button>
+
+                  <span className="ml-1.5 font-mono text-[11px] font-semibold text-[#4a5568] tabular-nums dark:text-slate-300">
+                    {isThai
+                      ? `หน้า ${pagination.currentPage}/${pagination.totalPages}`
+                      : `Page ${pagination.currentPage}/${pagination.totalPages}`}
+                  </span>
+                </nav>
+              </div>
+            )}
           </section>
         </>
       )}

@@ -9,6 +9,9 @@ import {
   computeCoilInboundCapacityPlan,
   getRowCapacityForTier,
   extractDoorFromLocation,
+  resolveInboundCoilType,
+  paginateItems,
+  computeVendorReceivingProgress,
   StockSnapshotInput,
 } from "./coilInboundPlan";
 
@@ -255,4 +258,170 @@ test("classifies SSI transport as Sea (broken down by each Remark 2 name) vs Tru
   assert.equal(summary.ssiTransportSummary.seaTotalCoils, 3);
   assert.equal(summary.ssiTransportSummary.truckTotalCoils, 2);
   assert.equal(summary.ssiTransportSummary.seaGroupsByRemark2.length, 2);
+});
+
+test("classifies coilType GI vs HRC from Remark 1 and builds grouped dailySummaryRows", () => {
+  assert.equal(resolveInboundCoilType("GI"), "GI");
+  assert.equal(resolveInboundCoilType("gi"), "GI");
+  assert.equal(resolveInboundCoilType("GI-COIL"), "GI");
+  assert.equal(resolveInboundCoilType("SM26122036"), "HRC");
+  assert.equal(resolveInboundCoilType(""), "HRC");
+  assert.equal(resolveInboundCoilType(undefined), "HRC");
+
+  const tsv = [
+    "Status\tDeliv. Date\tPurch.Doc.\tItem\tVendor\tAccount Number of Vendor or Creditor\tMaterial\tShort Text\tHeat\tCoil\tGR Weight\tCount.\tRemark 1\tRemark 2",
+    "N\t1/12/2026\t11206488\t1\t200047\tSHARPMAX INTERNATIONAL (HONGKONG)\tMAT1\tGI\t\tRF261005356\t22900\t0\tGI\t",
+    "N\t1/12/2026\t11206488\t1\t200047\tSHARPMAX INTERNATIONAL (HONGKONG)\tMAT1\tGI\t\tRF261005360\t22800\t0\tGI\t",
+    "N\t14/12/2026\t11208878\t20\t100277\tบริษัท สหวิริยาสตีลอินดัสตรี\tMAT2\tHRC\tH1\t126L770191\t21600\t0\tSM26122036\tKTP2 IL26140",
+    "N\t14/12/2026\t11208878\t20\t100277\tบริษัท สหวิริยาสตีลอินดัสตรี\tMAT2\tHRC\tH2\t126L770201\t20000\t0\tSM26122088\t",
+    "N\t16/12/2026\t11209001\t10\t100100\tRAW\tMAT3\tHRC\tH3\t0001070388\t18000\t0\t\t",
+    "N\t16/12/2026\t11209002\t10\t100100\tRAW\tMAT3\tHRC\tH4\tHB02204892\t19000\t0\t\t",
+  ].join("\n");
+
+  const parsed = parseZmmr010Text(tsv);
+  const summary = computeCoilInboundCapacityPlan(parsed.items, []);
+
+  assert.equal(summary.dailySummaryRows.length, 5);
+
+  // Date 1: SHARPMAX GI (2 coils, 45700 kg)
+  const r0 = summary.dailySummaryRows[0];
+  assert.equal(r0.delivDateDisplay, "1/12/2026");
+  assert.equal(r0.isFirstRowOfDate, true);
+  assert.equal(r0.dateRowSpan, 1);
+  assert.equal(r0.vendorName, "SHARPMAX INTERNATIONAL (HONGKONG)");
+  assert.equal(r0.transportMode, null);
+  assert.equal(r0.remark2Name, "");
+  assert.equal(r0.coilType, "GI");
+  assert.equal(r0.totalCoils, 2);
+  assert.equal(r0.totalWeightKg, 45700);
+
+  // Date 2: SSI Sea (KTP2 IL26140, HRC) + SSI Truck (HRC)
+  const r1 = summary.dailySummaryRows[1];
+  const r2 = summary.dailySummaryRows[2];
+  assert.equal(r1.delivDateDisplay, "14/12/2026");
+  assert.equal(r1.isFirstRowOfDate, true);
+  assert.equal(r1.dateRowSpan, 2);
+  assert.equal(r1.transportMode, "sea");
+  assert.equal(r1.remark2Name, "KTP2 IL26140");
+  assert.equal(r1.coilType, "HRC");
+  assert.equal(r2.isFirstRowOfDate, false);
+  assert.equal(r2.transportMode, "truck");
+  assert.equal(r2.remark2Name, "");
+  assert.equal(r2.coilType, "HRC");
+
+  // Date 3: G Steel & G J Steel (both HRC)
+  const r3 = summary.dailySummaryRows[3];
+  const r4 = summary.dailySummaryRows[4];
+  assert.equal(r3.isFirstRowOfDate, true);
+  assert.equal(r3.dateRowSpan, 2);
+  assert.equal(r3.coilType, "HRC");
+  assert.equal(r4.coilType, "HRC");
+  assert.ok(
+    [r3.vendorName, r4.vendorName].includes("บริษัท จี สตีล จำกัด (มหาชน)") &&
+      [r3.vendorName, r4.vendorName].includes("บริษัท จี เจ สตีล จำกัด (มหาชน)")
+  );
+});
+
+test("paginateItems slices 10 rows per page and clamps out-of-range pages", () => {
+  const arr = Array.from({ length: 25 }, (_, i) => i + 1);
+  const p1 = paginateItems(arr, 1, 10);
+  assert.equal(p1.currentPage, 1);
+  assert.equal(p1.totalPages, 3);
+  assert.equal(p1.startIndex, 1);
+  assert.equal(p1.endIndex, 10);
+  assert.deepEqual(p1.pageItems, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+  const p2 = paginateItems(arr, 2, 10);
+  assert.equal(p2.startIndex, 11);
+  assert.equal(p2.endIndex, 20);
+  assert.equal(p2.pageItems[0], 11);
+
+  const p3 = paginateItems(arr, 99, 10);
+  assert.equal(p3.currentPage, 3);
+  assert.equal(p3.startIndex, 21);
+  assert.equal(p3.endIndex, 25);
+  assert.equal(p3.pageItems.length, 5);
+
+  const empty = paginateItems([], 2, 10);
+  assert.equal(empty.currentPage, 1);
+  assert.equal(empty.totalPages, 1);
+  assert.equal(empty.startIndex, 0);
+  assert.equal(empty.endIndex, 0);
+  assert.equal(empty.pageItems.length, 0);
+});
+
+test("computeVendorReceivingProgress splits SSI into Sea vs Truck and supports date range filter", () => {
+  const tsv = [
+    "Status\tDeliv. Date\tPurch.Doc.\tItem\tVendor\tAccount Number of Vendor or Creditor\tMaterial\tShort Text\tHeat\tCoil\tGR Weight\tCount.\tRemark 1\tRemark 2",
+    "N\t1/12/2026\t11206488\t1\t200047\tSHARPMAX INTERNATIONAL (HONGKONG)\tMAT1\tGI\t\tRF261005356\t22000\t0\tGI\t",
+    "N\t1/12/2026\t11206488\t1\t200047\tSHARPMAX INTERNATIONAL (HONGKONG)\tMAT1\tGI\t\tRF261005360\t23000\t0\tGI\t",
+    "N\t14/12/2026\t11208878\t20\t100277\tบริษัท สหวิริยาสตีลอินดัสตรี\tMAT2\tHRC\tH1\t126L770191\t21000\t0\tSM1\tKTP2 IL26140",
+    "N\t15/12/2026\t11208879\t10\t100277\tบริษัท สหวิริยาสตีลอินดัสตรี\tMAT2\tHRC\tH2\t126L770192\t20000\t0\tSM2\t",
+    "N\t16/12/2026\t11209001\t10\t100100\tRAW\tMAT3\tHRC\tH3\t0001070388\t18000\t0\t\t",
+  ].join("\n");
+
+  const parsed = parseZmmr010Text(tsv);
+  const stock: StockSnapshotInput[] = [
+    { batch: "B1", coilNo: "RF261005356", location: "E7-R1", status: "available", weightKg: 22000 },
+    { batch: "B2", coilNo: "126L770191", location: "H9-R1", status: "issued", weightKg: 21000 },
+  ];
+  const summary = computeCoilInboundCapacityPlan(parsed.items, stock);
+
+  // Full range (no date filter) -> 4 rows (SHARPMAX, SSI Sea, SSI Truck, G Steel)
+  const full = computeVendorReceivingProgress(summary.enrichedItems);
+  assert.equal(full.minDateYmd, "2026-12-01");
+  assert.equal(full.maxDateYmd, "2026-12-16");
+  assert.equal(full.rows.length, 4);
+  assert.equal(full.totalPlannedCoils, 5);
+  assert.equal(full.totalReceivedCoils, 2);
+  assert.equal(full.totalPendingCoils, 3);
+  assert.equal(full.overallCompletionPct, 40);
+
+  const sharpmax = full.rows.find((r) => r.vendorName === "SHARPMAX INTERNATIONAL (HONGKONG)");
+  assert.ok(sharpmax);
+  assert.equal(sharpmax.isSsi, false);
+  assert.equal(sharpmax.transportMode, null);
+  assert.equal(sharpmax.plannedCoils, 2);
+  assert.equal(sharpmax.receivedCoils, 1);
+  assert.equal(sharpmax.pendingCoils, 1);
+  assert.equal(sharpmax.completionPct, 50);
+  assert.equal(sharpmax.status, "partial");
+
+  const ssiSea = full.rows.find(
+    (r) => r.vendorName === "บริษัท สหวิริยาสตีลอินดัสตรี" && r.transportMode === "sea"
+  );
+  assert.ok(ssiSea);
+  assert.equal(ssiSea.isSsi, true);
+  assert.equal(ssiSea.transportLabelTh, "ทางเรือ");
+  assert.equal(ssiSea.plannedCoils, 1);
+  assert.equal(ssiSea.receivedCoils, 1);
+  assert.equal(ssiSea.pendingCoils, 0);
+  assert.equal(ssiSea.status, "completed");
+
+  const ssiTruck = full.rows.find(
+    (r) => r.vendorName === "บริษัท สหวิริยาสตีลอินดัสตรี" && r.transportMode === "truck"
+  );
+  assert.ok(ssiTruck);
+  assert.equal(ssiTruck.isSsi, true);
+  assert.equal(ssiTruck.transportLabelTh, "ทางรถ");
+  assert.equal(ssiTruck.plannedCoils, 1);
+  assert.equal(ssiTruck.receivedCoils, 0);
+  assert.equal(ssiTruck.pendingCoils, 1);
+  assert.equal(ssiTruck.status, "pending");
+
+  const gSteel = full.rows.find((r) => r.vendorName === "บริษัท จี สตีล จำกัด (มหาชน)");
+  assert.ok(gSteel);
+  assert.equal(gSteel.pendingCoils, 1);
+  assert.equal(gSteel.status, "pending");
+
+  // Date range filter: 2026-12-14 to 2026-12-16 (excludes Dec 1 SHARPMAX -> 3 rows: SSI Sea, SSI Truck, G Steel)
+  const ranged = computeVendorReceivingProgress(summary.enrichedItems, "2026-12-14", "2026-12-16");
+  assert.equal(ranged.rows.length, 3);
+  assert.equal(ranged.totalPlannedCoils, 3);
+  assert.equal(ranged.totalReceivedCoils, 1);
+  assert.equal(ranged.totalPendingCoils, 2);
+
+  // Gracefully handles swapped from > to
+  const swapped = computeVendorReceivingProgress(summary.enrichedItems, "2026-12-16", "2026-12-14");
+  assert.equal(swapped.totalPlannedCoils, 3);
 });

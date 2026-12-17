@@ -172,6 +172,12 @@ export function resolveInboundTransportInfo(
   };
 }
 
+export type InboundCoilType = "GI" | "HRC";
+
+export function resolveInboundCoilType(remark1?: string): InboundCoilType {
+  return String(remark1 || "").trim().toUpperCase().includes("GI") ? "GI" : "HRC";
+}
+
 export interface EnrichedCoilInboundPlanItem extends CoilInboundPlanItem {
   displayVendorName: string;
   isSsiVendor: boolean;
@@ -179,6 +185,7 @@ export interface EnrichedCoilInboundPlanItem extends CoilInboundPlanItem {
   transportLabelTh: string;
   transportLabelEn: string;
   remark2Name: string;
+  coilType: InboundCoilType;
   arrivalStatus: InboundArrivalStatus;
   matchedStockLocation?: string;
   matchedStockBatch?: string;
@@ -258,6 +265,30 @@ export interface BuildingCapacityStat {
   status: SpaceAdequacyStatus;
 }
 
+export interface DailySummaryTableRow {
+  rowKey: string;
+  delivDateYmd: string;
+  delivDateDisplay: string;
+  isFirstRowOfDate: boolean;
+  dateRowSpan: number;
+  dateStatus: SpaceAdequacyStatus;
+  dateFreeSlotsAfterDay: number;
+  dateShortageSlots: number;
+  dateUtilizationPct: number;
+  dateProjectedOccupiedCoils: number;
+  vendorName: string;
+  isSsi: boolean;
+  transportMode: InboundTransportMode;
+  transportLabelTh: string;
+  transportLabelEn: string;
+  remark2Name: string;
+  coilType: InboundCoilType;
+  totalCoils: number;
+  pendingCoils: number;
+  totalWeightKg: number;
+  pendingWeightKg: number;
+}
+
 export interface CoilInboundCapacitySummary {
   baseSlotsPerRow: number;
   stackTier: InboundStackTier;
@@ -285,6 +316,7 @@ export interface CoilInboundCapacitySummary {
   overallStatus: SpaceAdequacyStatus;
   firstOverflowDateYmd: string | null;
   dailyPlan: DailyInboundCapacityRow[];
+  dailySummaryRows: DailySummaryTableRow[];
   buildingStats: BuildingCapacityStat[];
   enrichedItems: EnrichedCoilInboundPlanItem[];
   ssiTransportSummary: SsiTransportSummary;
@@ -987,10 +1019,11 @@ export function computeCoilInboundCapacityPlan(
     }
   }
 
-  // Enrich inbound items with resolved vendor name, SSI transport mode, and live stock match status
+  // Enrich inbound items with resolved vendor name, SSI transport mode, GI/HRC coil type, and live stock match status
   const enrichedItems: EnrichedCoilInboundPlanItem[] = planItems.map((item) => {
     const displayVendorName = resolveInboundVendorName(item.coilNo, item.vendorName);
     const transportInfo = resolveInboundTransportInfo(displayVendorName, item.remark2);
+    const coilType = resolveInboundCoilType(item.remark1);
     const lookupKey = String(item.coilNo || "").trim().toUpperCase();
     const matched = lookupKey ? stockByCoilOrBatch.get(lookupKey) : undefined;
     const baseEnriched = {
@@ -1002,6 +1035,7 @@ export function computeCoilInboundCapacityPlan(
       transportLabelTh: transportInfo.transportLabelTh,
       transportLabelEn: transportInfo.transportLabelEn,
       remark2Name: transportInfo.remark2Name,
+      coilType,
     };
     if (!matched) {
       return { ...baseEnriched, arrivalStatus: "pending" as const };
@@ -1336,6 +1370,81 @@ export function computeCoilInboundCapacityPlan(
       .sort((a, b) => b.totalCoils - a.totalCoils || a.remark2Name.localeCompare(b.remark2Name)),
   };
 
+  // Build flattened Daily Summary Table Rows grouped by (Date, Vendor, Transport, Remark 2, Coil Type GI/HRC)
+  const dailySummaryRows: DailySummaryTableRow[] = [];
+  for (const day of dailyPlan) {
+    const dayItems = byDate.get(day.delivDateYmd) || [];
+    const groupMap = new Map<string, DailySummaryTableRow>();
+
+    for (const item of dayItems) {
+      const vName = item.displayVendorName || item.vendorName || "-";
+      const tMode = item.transportMode;
+      const rmk2 = item.remark2Name || "";
+      const cType = item.coilType;
+      const groupKey = `${day.delivDateYmd}||${vName.toUpperCase()}||${tMode || ""}||${rmk2}||${cType}`;
+      const w = Number(item.grWeightKg) || 0;
+      const isPending = item.arrivalStatus === "pending";
+
+      const existing = groupMap.get(groupKey) || {
+        rowKey: groupKey,
+        delivDateYmd: day.delivDateYmd,
+        delivDateDisplay: day.delivDateDisplay,
+        isFirstRowOfDate: false,
+        dateRowSpan: 1,
+        dateStatus: day.status,
+        dateFreeSlotsAfterDay: day.freeSlotsAfterDay,
+        dateShortageSlots: day.shortageSlots,
+        dateUtilizationPct: day.utilizationPct,
+        dateProjectedOccupiedCoils: day.projectedOccupiedCoils,
+        vendorName: vName,
+        isSsi: item.isSsiVendor,
+        transportMode: tMode,
+        transportLabelTh: item.transportLabelTh,
+        transportLabelEn: item.transportLabelEn,
+        remark2Name: rmk2,
+        coilType: cType,
+        totalCoils: 0,
+        pendingCoils: 0,
+        totalWeightKg: 0,
+        pendingWeightKg: 0,
+      };
+
+      existing.totalCoils++;
+      existing.totalWeightKg += w;
+      if (isPending) {
+        existing.pendingCoils++;
+        existing.pendingWeightKg += w;
+      }
+      groupMap.set(groupKey, existing);
+    }
+
+    const modeRank = (m: InboundTransportMode): number => (m === "sea" ? 0 : m === "truck" ? 1 : 2);
+    const sortedDayGroups = Array.from(groupMap.values())
+      .map((g) => ({
+        ...g,
+        totalWeightKg: Math.round(g.totalWeightKg * 1000) / 1000,
+        pendingWeightKg: Math.round(g.pendingWeightKg * 1000) / 1000,
+      }))
+      .sort((a, b) => {
+        if (b.totalCoils !== a.totalCoils) return b.totalCoils - a.totalCoils;
+        const vDiff = a.vendorName.localeCompare(b.vendorName);
+        if (vDiff !== 0) return vDiff;
+        const mDiff = modeRank(a.transportMode) - modeRank(b.transportMode);
+        if (mDiff !== 0) return mDiff;
+        const rDiff = a.remark2Name.localeCompare(b.remark2Name);
+        if (rDiff !== 0) return rDiff;
+        return a.coilType.localeCompare(b.coilType);
+      });
+
+    sortedDayGroups.forEach((g, idx) => {
+      dailySummaryRows.push({
+        ...g,
+        isFirstRowOfDate: idx === 0,
+        dateRowSpan: sortedDayGroups.length,
+      });
+    });
+  }
+
   return {
     baseSlotsPerRow,
     stackTier,
@@ -1363,8 +1472,213 @@ export function computeCoilInboundCapacityPlan(
     overallStatus,
     firstOverflowDateYmd,
     dailyPlan,
+    dailySummaryRows,
     buildingStats,
     enrichedItems,
     ssiTransportSummary,
+  };
+}
+
+// ============================================================================
+// Pure Pagination Helper
+// ============================================================================
+
+export interface PaginationResult<T> {
+  pageItems: T[];
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  startIndex: number; // 1-based display start (0 when empty)
+  endIndex: number; // 1-based display end (0 when empty)
+}
+
+export function paginateItems<T>(
+  items: T[],
+  requestedPage: number,
+  pageSize = 10
+): PaginationResult<T> {
+  const safeSize = Math.max(1, Math.floor(pageSize));
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const currentPage = Math.min(Math.max(1, Math.floor(requestedPage || 1)), totalPages);
+  const zeroStart = (currentPage - 1) * safeSize;
+  const pageItems = items.slice(zeroStart, zeroStart + safeSize);
+  return {
+    pageItems,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex: totalItems === 0 ? 0 : zeroStart + 1,
+    endIndex: totalItems === 0 ? 0 : zeroStart + pageItems.length,
+  };
+}
+
+// ============================================================================
+// Vendor Inbound Receiving & Remaining Progress Engine (Date Range Filterable)
+// ============================================================================
+
+export type VendorReceivingStatus = "completed" | "partial" | "pending";
+
+export interface VendorReceivingProgressRow {
+  vendorKey: string;
+  vendorName: string;
+  isSsi: boolean;
+  transportMode: InboundTransportMode;
+  transportLabelTh: string;
+  transportLabelEn: string;
+  plannedCoils: number;
+  plannedWeightKg: number;
+  receivedCoils: number;
+  receivedWeightKg: number;
+  pendingCoils: number;
+  pendingWeightKg: number;
+  completionPct: number;
+  status: VendorReceivingStatus;
+}
+
+export interface VendorReceivingProgressSummary {
+  rows: VendorReceivingProgressRow[];
+  totalPlannedCoils: number;
+  totalPlannedWeightKg: number;
+  totalReceivedCoils: number;
+  totalReceivedWeightKg: number;
+  totalPendingCoils: number;
+  totalPendingWeightKg: number;
+  overallCompletionPct: number;
+  minDateYmd: string;
+  maxDateYmd: string;
+}
+
+export function computeVendorReceivingProgress(
+  enrichedItems: EnrichedCoilInboundPlanItem[],
+  dateFromYmd?: string,
+  dateToYmd?: string
+): VendorReceivingProgressSummary {
+  let minDateYmd = "";
+  let maxDateYmd = "";
+
+  for (const item of enrichedItems) {
+    const d = item.delivDateYmd;
+    if (d && d !== "unknown") {
+      if (!minDateYmd || d < minDateYmd) minDateYmd = d;
+      if (!maxDateYmd || d > maxDateYmd) maxDateYmd = d;
+    }
+  }
+
+  let from = String(dateFromYmd || "").trim();
+  let to = String(dateToYmd || "").trim();
+  if (from && to && from > to) {
+    const tmp = from;
+    from = to;
+    to = tmp;
+  }
+
+  const map = new Map<string, VendorReceivingProgressRow>();
+  let totalPlannedCoils = 0;
+  let totalPlannedWeightKg = 0;
+  let totalReceivedCoils = 0;
+  let totalReceivedWeightKg = 0;
+  let totalPendingCoils = 0;
+  let totalPendingWeightKg = 0;
+
+  for (const item of enrichedItems) {
+    const d = item.delivDateYmd || "";
+    if (from && (!d || d < from)) continue;
+    if (to && (!d || d > to)) continue;
+
+    const vName = item.displayVendorName || item.vendorName || "-";
+    const isSsi = Boolean(item.isSsiVendor);
+    const transportMode: InboundTransportMode = isSsi ? item.transportMode || "truck" : null;
+    const transportLabelTh = isSsi
+      ? item.transportLabelTh || (transportMode === "sea" ? "ทางเรือ" : "ทางรถ")
+      : "";
+    const transportLabelEn = isSsi
+      ? item.transportLabelEn || (transportMode === "sea" ? "Sea" : "Truck")
+      : "";
+    const vKey = isSsi ? `${vName.toUpperCase()}::${transportMode}` : vName.toUpperCase();
+    const w = Number(item.grWeightKg) || 0;
+    const isPending = item.arrivalStatus === "pending";
+
+    const row = map.get(vKey) || {
+      vendorKey: vKey,
+      vendorName: vName,
+      isSsi,
+      transportMode,
+      transportLabelTh,
+      transportLabelEn,
+      plannedCoils: 0,
+      plannedWeightKg: 0,
+      receivedCoils: 0,
+      receivedWeightKg: 0,
+      pendingCoils: 0,
+      pendingWeightKg: 0,
+      completionPct: 0,
+      status: "pending" as VendorReceivingStatus,
+    };
+
+    row.plannedCoils++;
+    row.plannedWeightKg += w;
+    totalPlannedCoils++;
+    totalPlannedWeightKg += w;
+
+    if (isPending) {
+      row.pendingCoils++;
+      row.pendingWeightKg += w;
+      totalPendingCoils++;
+      totalPendingWeightKg += w;
+    } else {
+      row.receivedCoils++;
+      row.receivedWeightKg += w;
+      totalReceivedCoils++;
+      totalReceivedWeightKg += w;
+    }
+
+    map.set(vKey, row);
+  }
+
+  const rows: VendorReceivingProgressRow[] = Array.from(map.values())
+    .map((r) => {
+      const completionPct =
+        r.plannedCoils > 0 ? Math.round((r.receivedCoils / r.plannedCoils) * 1000) / 10 : 0;
+      const status: VendorReceivingStatus =
+        r.plannedCoils > 0 && r.pendingCoils === 0
+          ? "completed"
+          : r.receivedCoils > 0
+          ? "partial"
+          : "pending";
+      return {
+        ...r,
+        plannedWeightKg: Math.round(r.plannedWeightKg * 1000) / 1000,
+        receivedWeightKg: Math.round(r.receivedWeightKg * 1000) / 1000,
+        pendingWeightKg: Math.round(r.pendingWeightKg * 1000) / 1000,
+        completionPct,
+        status,
+      };
+    })
+    .sort((a, b) => {
+      if (b.pendingCoils !== a.pendingCoils) return b.pendingCoils - a.pendingCoils;
+      if (b.plannedCoils !== a.plannedCoils) return b.plannedCoils - a.plannedCoils;
+      const nameCmp = a.vendorName.localeCompare(b.vendorName);
+      if (nameCmp !== 0) return nameCmp;
+      if (a.transportMode === b.transportMode) return 0;
+      return a.transportMode === "sea" ? -1 : 1;
+    });
+
+  const overallCompletionPct =
+    totalPlannedCoils > 0
+      ? Math.round((totalReceivedCoils / totalPlannedCoils) * 1000) / 10
+      : 0;
+
+  return {
+    rows,
+    totalPlannedCoils,
+    totalPlannedWeightKg: Math.round(totalPlannedWeightKg * 1000) / 1000,
+    totalReceivedCoils,
+    totalReceivedWeightKg: Math.round(totalReceivedWeightKg * 1000) / 1000,
+    totalPendingCoils,
+    totalPendingWeightKg: Math.round(totalPendingWeightKg * 1000) / 1000,
+    overallCompletionPct,
+    minDateYmd,
+    maxDateYmd,
   };
 }
