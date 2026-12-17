@@ -71,6 +71,11 @@ import {
   isBlueBasketBuilding,
   parseBasketLocation,
 } from "./slit3d/blueBasketLayout";
+import {
+  detectExplicitLocationLayer,
+  evaluateRelocateDestination,
+  stripLocationLayerSuffix as stripRelocateLayerSuffix,
+} from "../utils/slitRelocateValidation";
 import { TmtRecheckView } from "./TmtRecheckView";
 import {
   ensureBasketInMasterLayout,
@@ -229,6 +234,7 @@ export interface RelocateBatchItem {
   materialName: string;
   grade: string;
   thicknessWidth: string;
+  widthMm?: number;
   weightKg: number;
   sourceLayout: string;
   status: string;
@@ -4433,9 +4439,58 @@ export function SlitFilmManagement({
   const [relocateBarcodeInput, setRelocateBarcodeInput] = useState<string>("");
   const [relocateBatchList, setRelocateBatchList] = useState<RelocateBatchItem[]>([]);
   const [destinationLayout, setDestinationLayout] = useState<string>("");
+  const [relocateDestinationLayer, setRelocateDestinationLayer] = useState<1 | 2 | null>(null);
   const [relocateCameraTarget, setRelocateCameraTarget] = useState<"batch" | "destination" | null>(null);
   const relocateInputRef = useRef<HTMLInputElement>(null);
   const destinationLayoutInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDestinationLayoutChange = useCallback(
+    (rawValue: string) => {
+      const cleaned = rawValue.toUpperCase();
+      const prevBase = stripRelocateLayerSuffix(destinationLayout);
+      const nextBase = stripRelocateLayerSuffix(cleaned);
+      setDestinationLayout(cleaned);
+
+      if (!cleaned.trim()) {
+        setRelocateDestinationLayer(null);
+        return;
+      }
+
+      const explicitLayer = detectExplicitLocationLayer(cleaned);
+      if (explicitLayer) {
+        setRelocateDestinationLayer(explicitLayer);
+      } else if (nextBase !== prevBase) {
+        setRelocateDestinationLayer(null);
+      }
+    },
+    [destinationLayout]
+  );
+
+  // Live Layer 1 / Layer 2 occupancy, full-basket blocking, and width overflow validation for Relocate Layout
+  const relocateDestinationEval = useMemo(() => {
+    return evaluateRelocateDestination({
+      rawDestination: destinationLayout,
+      selectedLayer: relocateDestinationLayer,
+      relocateBatches: relocateBatchList.map((item) => ({
+        batch: item.batch,
+        widthMm:
+          typeof item.widthMm === "number" && item.widthMm > 0
+            ? item.widthMm
+            : getBatchWidthMm(item.batch),
+      })),
+      inboundList,
+      outboundList,
+      resolveWidthMm: getBatchWidthMm,
+    });
+  }, [
+    destinationLayout,
+    relocateDestinationLayer,
+    relocateBatchList,
+    inboundList,
+    outboundList,
+    sapMasterMap,
+    inboundByBatchMap,
+  ]);
 
   // Auto-focus barcode input when in relocate_layout mode and close camera when leaving
   useEffect(() => {
@@ -4523,6 +4578,7 @@ export function SlitFilmManagement({
         latestRecord?.width || sapMatch?.width,
         "-"
       )}`.trim(),
+      widthMm: getBatchWidthMm(trimmed, latestRecord?.width || sapMatch?.width),
       weightKg: latestRecord?.weightKg || sapMatch?.weightKg || 0,
       sourceLayout: currentSourceLayout,
       status: isThai ? "รอย้าย Layout" : "Pending Relocation",
@@ -4551,10 +4607,37 @@ export function SlitFilmManagement({
   const handleConfirmRelocation = () => {
     if (relocateBatchList.length === 0 || !destinationLayout.trim()) return;
 
-    const destLayout = destinationLayout.trim().toUpperCase();
+    if (
+      !relocateDestinationEval ||
+      !relocateDestinationEval.canConfirm ||
+      !relocateDestinationEval.selectedLayerEval
+    ) {
+      if (soundEnabled) playScanSound(false);
+      Swal.fire({
+        icon: "warning",
+        title: isThai ? "ไม่สามารถย้ายเข้าตะกร้าปลายทางได้" : "Cannot Relocate to Destination",
+        text: isThai
+          ? relocateDestinationEval?.confirmBlockReasonTh ||
+            "กรุณาเลือกชั้นที่วาง (ชั้นที่ 1 หรือ ชั้นที่ 2) และตรวจสอบความจุตะกร้าก่อนยืนยัน"
+          : relocateDestinationEval?.confirmBlockReasonEn ||
+            "Please select a valid stack layer and verify basket capacity before confirming.",
+        confirmButtonColor: "#bb0000",
+        confirmButtonText: isThai ? "ตกลง" : "OK",
+      });
+      return;
+    }
+
+    const selectedLayerInfo = relocateDestinationEval.selectedLayerEval;
+    const destLayout = selectedLayerInfo.finalLocation;
+    const chosenLayer = selectedLayerInfo.layer;
     const uniqueSourceLayouts = Array.from(
       new Set(relocateBatchList.map((i) => i.sourceLayout))
     ).join(", ");
+    const widthSummaryLine = selectedLayerInfo.isUnlimitedWidth
+      ? isThai
+        ? `รวม ${selectedLayerInfo.projectedWidthMm.toLocaleString()} มม. (ไม่จำกัดความกว้าง)`
+        : `Total ${selectedLayerInfo.projectedWidthMm.toLocaleString()} mm (Unlimited)`
+      : `${selectedLayerInfo.projectedWidthMm.toLocaleString()} / ${relocateDestinationEval.maxWidthMm.toLocaleString()} ${isThai ? "มม." : "mm"}`;
 
     Swal.fire({
       title: isThai ? "ยืนยันการย้าย Layout?" : "Confirm Layout Relocation?",
@@ -4576,9 +4659,13 @@ export function SlitFilmManagement({
               <span style="color: #64748b;">${isThai ? "Layout ต้นทาง:" : "Source Layout(s):"}</span>
               <span style="font-weight: bold; color: #0284c7;">${uniqueSourceLayouts}</span>
             </div>
-            <div style="display: flex; justify-content: space-between;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
               <span style="color: #64748b;">${isThai ? "Layout ปลายทาง:" : "Destination Layout:"}</span>
-              <span style="font-weight: bold; color: #059669;">${destLayout}</span>
+              <span style="font-weight: bold; color: #059669;">${destLayout} (${isThai ? `ชั้นที่ ${chosenLayer}` : `Layer ${chosenLayer}`})</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #64748b;">${isThai ? "ความกว้างรวมหลังย้าย:" : "Projected Width:"}</span>
+              <span style="font-weight: bold; color: #0f172a;">${widthSummaryLine}</span>
             </div>
           </div>
         </div>
@@ -4656,6 +4743,7 @@ export function SlitFilmManagement({
 
         setRelocateBatchList([]);
         setDestinationLayout("");
+        setRelocateDestinationLayer(null);
         setRelocateBarcodeInput("");
       }
     });
@@ -10020,11 +10108,23 @@ export function SlitFilmManagement({
       {/* 5. Relocate Layout View (SAP Fiori Horizon Compact — harmonized with TransportOperations) */}
       {activeMode === "relocate_layout" && (() => {
         const relocateTotalWeightKg = relocateBatchList.reduce((sum, item) => sum + (item.weightKg || 0), 0);
+        const relocateTotalWidthMm = Math.round(
+          relocateBatchList.reduce(
+            (sum, item) =>
+              sum +
+              (typeof item.widthMm === "number" && item.widthMm > 0
+                ? item.widthMm
+                : getBatchWidthMm(item.batch)),
+            0
+          ) * 10
+        ) / 10;
         const relocateUniqueSources = Array.from(
           new Set(relocateBatchList.map((item) => item.sourceLayout).filter((loc) => loc && loc !== "-"))
         );
         const normalizedDestination = destinationLayout.trim().toUpperCase();
-        const canConfirmRelocate = relocateBatchList.length > 0 && normalizedDestination.length > 0;
+        const resolvedDestinationDisplay =
+          relocateDestinationEval?.selectedLayerEval?.finalLocation || normalizedDestination;
+        const canConfirmRelocate = Boolean(relocateDestinationEval?.canConfirm);
 
         const relocatePanelClass =
           "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
@@ -10104,12 +10204,15 @@ export function SlitFilmManagement({
                   <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
                     <span
                       className={`truncate font-mono text-[16px] sm:text-[17px] font-bold leading-tight ${
-                        normalizedDestination
+                        relocateDestinationEval?.selectedLayerEval &&
+                        !relocateDestinationEval.selectedLayerEval.canSelect
+                          ? "text-[#bb0000] dark:text-rose-400"
+                          : resolvedDestinationDisplay
                           ? "text-[#107e3e] dark:text-emerald-400"
                           : "text-[#8c96a0] dark:text-slate-500"
                       }`}
                     >
-                      {normalizedDestination || (isThai ? "ยังไม่ระบุ" : "Not set")}
+                      {resolvedDestinationDisplay || (isThai ? "ยังไม่ระบุ" : "Not set")}
                     </span>
                   </div>
                 </div>
@@ -10138,7 +10241,7 @@ export function SlitFilmManagement({
                         .replace(/^\*+|\*+$/g, "")
                         .toUpperCase();
                       if (!cleaned) return;
-                      setDestinationLayout(cleaned);
+                      handleDestinationLayoutChange(cleaned);
                       setRelocateCameraTarget(null);
                       if (soundEnabled) playScanSound(true);
                       setTimeout(() => {
@@ -10374,14 +10477,14 @@ export function SlitFilmManagement({
                           ref={destinationLayoutInputRef}
                           type="text"
                           value={destinationLayout}
-                          onChange={(e) => setDestinationLayout(e.target.value.toUpperCase())}
+                          onChange={(e) => handleDestinationLayoutChange(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter" && canConfirmRelocate) {
+                            if (e.key === "Enter" && relocateBatchList.length > 0 && normalizedDestination.length > 0) {
                               e.preventDefault();
                               handleConfirmRelocation();
                             }
                           }}
-                          placeholder={isThai ? "เช่น H-A01, F/OC13..." : "e.g. H-A01, F/OC13..."}
+                          placeholder={isThai ? "เช่น H2-A01, E9-A01, F-C03..." : "e.g. H2-A01, E9-A01, F-C03..."}
                           className={`${relocateInputClass} pr-8`}
                         />
                         <Layers
@@ -10416,6 +10519,257 @@ export function SlitFilmManagement({
                     </div>
                   </div>
 
+                  {/* Stack Layer Selection (Layer 1 / Layer 2) + Full-Basket & 2,000mm Capacity Guard */}
+                  {relocateDestinationEval && (
+                    <div
+                      data-testid="relocate-layer-selector"
+                      className="rounded-[5px] border border-[#b9c9d2] bg-[#f7f9fb] p-2.5 space-y-2 dark:border-[#1e3a5f] dark:bg-[#0c1930]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                          <Layers size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                          <span>{isThai ? "เลือกชั้นที่วาง (L1 / L2)" : "Select Stack Layer (L1 / L2)"}</span>
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-[3px] font-mono text-[11px] font-bold border ${
+                            relocateDestinationEval.selectedLayerEval?.canSelect
+                              ? "bg-[#e8f5ee] text-[#107e3e] border-[#a7dfc0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                              : relocateDestinationEval.selectedLayerEval &&
+                                !relocateDestinationEval.selectedLayerEval.canSelect
+                              ? "bg-[#fee2e2] text-[#bb0000] border-[#fca5a5] dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700"
+                              : "bg-[#fef3c7] text-[#b45309] border-[#fcd34d] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
+                          }`}
+                        >
+                          {relocateDestinationEval.selectedLayerEval
+                            ? relocateDestinationEval.selectedLayerEval.finalLocation
+                            : isThai
+                            ? "รอเลือกชั้น"
+                            : "Choose Layer"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {([1, 2] as const).map((layerNum) => {
+                          const layerEval =
+                            layerNum === 1
+                              ? relocateDestinationEval.layer1
+                              : relocateDestinationEval.layer2;
+                          const isSelected =
+                            relocateDestinationEval.effectiveLayer === layerNum;
+                          const isBlocked = !layerEval.canSelect;
+
+                          return (
+                            <button
+                              key={layerNum}
+                              type="button"
+                              data-testid={`relocate-layer-btn-${layerNum}`}
+                              disabled={isBlocked}
+                              onClick={() => {
+                                if (isBlocked) return;
+                                setRelocateDestinationLayer(layerNum);
+                                if (detectExplicitLocationLayer(destinationLayout) !== null) {
+                                  setDestinationLayout(layerEval.finalLocation);
+                                }
+                              }}
+                              className={`relative rounded-[5px] border p-2 text-left transition-all ${
+                                isBlocked
+                                  ? "border-[#fca5a5] bg-[#fff5f5] opacity-80 cursor-not-allowed dark:border-rose-900/70 dark:bg-rose-950/25"
+                                  : isSelected
+                                  ? "border-[#107e3e] bg-[#edf9f2] ring-1 ring-[#107e3e]/40 cursor-pointer dark:border-emerald-500 dark:bg-emerald-950/45 dark:ring-emerald-500/30"
+                                  : "border-[#cbd5e1] bg-white hover:border-[#087eaf] hover:bg-[#f0f9ff] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#111e38] dark:hover:border-[#38bdf8]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`inline-flex flex-col gap-0.5 p-0.5 rounded border shrink-0 ${
+                                      isBlocked
+                                        ? "border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/50"
+                                        : isSelected
+                                        ? "border-emerald-500/50 bg-emerald-500/15"
+                                        : "border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-800"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`block w-3 h-1 rounded-[1px] ${
+                                        layerNum === 2
+                                          ? isBlocked
+                                            ? "bg-rose-400"
+                                            : isSelected
+                                            ? "bg-[#107e3e] dark:bg-emerald-400"
+                                            : "bg-[#087eaf] dark:bg-[#38bdf8]"
+                                          : "bg-slate-300 dark:bg-slate-600"
+                                      }`}
+                                    />
+                                    <span
+                                      className={`block w-3 h-1 rounded-[1px] ${
+                                        layerNum === 1
+                                          ? isBlocked
+                                            ? "bg-rose-400"
+                                            : isSelected
+                                            ? "bg-[#107e3e] dark:bg-emerald-400"
+                                            : "bg-[#087eaf] dark:bg-[#38bdf8]"
+                                          : "bg-slate-300 dark:bg-slate-600"
+                                      }`}
+                                    />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div
+                                      className={`text-[11.5px] font-bold leading-tight ${
+                                        isBlocked
+                                          ? "text-[#991b1b] dark:text-rose-300"
+                                          : isSelected
+                                          ? "text-[#107e3e] dark:text-emerald-300"
+                                          : "text-[#1d2d3e] dark:text-slate-100"
+                                      }`}
+                                    >
+                                      {isThai ? `ชั้นที่ ${layerNum}` : `Layer ${layerNum}`}
+                                    </div>
+                                    <div className="text-[10px] font-medium text-[#6a6d70] dark:text-slate-400">
+                                      {layerNum === 1
+                                        ? isThai ? "ชั้นล่าง (L1)" : "Bottom (L1)"
+                                        : isThai ? "ชั้นบน (L2)" : "Top (L2)"}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {isBlocked ? (
+                                  <span className="px-1.5 py-0.5 rounded-[3px] bg-[#fee2e2] text-[#bb0000] border border-[#fca5a5] text-[9.5px] font-bold shrink-0 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-700">
+                                    {layerEval.isAlreadyFull
+                                      ? isThai ? "เต็มแล้ว" : "Full"
+                                      : layerEval.isOverflowAfterMove
+                                      ? isThai ? "เกิน 2,000" : "Over"
+                                      : isThai ? "ห้ามวาง" : "Locked"}
+                                  </span>
+                                ) : isSelected ? (
+                                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#107e3e] text-white shrink-0 dark:bg-emerald-500">
+                                    <Check size={10} className="stroke-[3]" />
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <div className="mt-1.5 pt-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] space-y-0.5">
+                                {layerEval.isBlockedSingleTier ? (
+                                  <div className="text-[10px] font-semibold text-[#b91c1c] dark:text-rose-400 leading-snug">
+                                    {relocateDestinationEval.isOverflow
+                                      ? isThai ? "แคร่เสริม OV วางได้เฉพาะชั้น 1" : "OV skids: Layer 1 only"
+                                      : isThai ? "E10 วางได้เฉพาะชั้น 1" : "E10: Layer 1 only"}
+                                  </div>
+                                ) : layerEval.isBlockedEmptyLayer1 ? (
+                                  <div className="text-[10px] font-semibold text-[#b91c1c] dark:text-rose-400 leading-snug">
+                                    {isThai ? "ชั้น 1 ยังว่าง — วาง L1 ก่อน" : "L1 empty — use L1 first"}
+                                  </div>
+                                ) : (
+                                  <>
+                                    <div className="font-mono text-[10px] font-semibold text-[#4a5568] dark:text-slate-300 tabular-nums">
+                                      {layerEval.existingCount === 0
+                                        ? isThai
+                                          ? "ว่าง (0 ม้วน)"
+                                          : "Empty (0 coils)"
+                                        : layerEval.isUnlimitedWidth
+                                        ? isThai
+                                          ? `มีอยู่ ${layerEval.existingCount} ม้วน · ${layerEval.existingUsedWidthMm.toLocaleString()} มม.`
+                                          : `${layerEval.existingCount} coils · ${layerEval.existingUsedWidthMm.toLocaleString()} mm`
+                                        : isThai
+                                        ? `${layerEval.existingCount} ม้วน · ${layerEval.existingUsedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} มม.`
+                                        : `${layerEval.existingCount} coils · ${layerEval.existingUsedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} mm`}
+                                    </div>
+                                    {layerEval.isAlreadyFull ? (
+                                      <div className="text-[10px] font-bold text-[#bb0000] dark:text-rose-400">
+                                        {isThai ? "เต็มความจุ 2,000 มม. ห้ามใส่" : "Full (2,000 mm limit)"}
+                                      </div>
+                                    ) : layerEval.isOverflowAfterMove ? (
+                                      <div className="text-[10px] font-bold text-[#bb0000] dark:text-rose-400 tabular-nums">
+                                        {isThai
+                                          ? `หลังย้าย ${layerEval.projectedWidthMm.toLocaleString()} มม. (เกิน ${layerEval.overflowMm.toLocaleString()})`
+                                          : `After move ${layerEval.projectedWidthMm.toLocaleString()} mm (+${layerEval.overflowMm.toLocaleString()})`}
+                                      </div>
+                                    ) : relocateDestinationEval.incomingWidthMm > 0 ? (
+                                      <div className="font-mono text-[10px] font-semibold text-[#107e3e] dark:text-emerald-400 tabular-nums">
+                                        {layerEval.isUnlimitedWidth
+                                          ? isThai
+                                            ? `หลังย้าย ${layerEval.projectedWidthMm.toLocaleString()} มม.`
+                                            : `After ${layerEval.projectedWidthMm.toLocaleString()} mm`
+                                          : isThai
+                                          ? `หลังย้าย ${layerEval.projectedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} มม.`
+                                          : `After ${layerEval.projectedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} mm`}
+                                      </div>
+                                    ) : !layerEval.isUnlimitedWidth ? (
+                                      <div className="font-mono text-[10px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                                        {isThai
+                                          ? `รับได้อีก ${layerEval.remainingWidthMm.toLocaleString()} มม.`
+                                          : `${layerEval.remainingWidthMm.toLocaleString()} mm free`}
+                                      </div>
+                                    ) : null}
+                                  </>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Contextual Block / Guidance Alert */}
+                      {relocateDestinationEval.layer1.canSelect === false &&
+                        relocateDestinationEval.layer2.canSelect === true &&
+                        relocateDestinationEval.effectiveLayer !== 2 && (
+                          <div className="flex items-start gap-1.5 rounded-[4px] border border-[#fcd34d] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] font-semibold text-[#92400e] dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200">
+                            <Info size={13} className="mt-0.5 shrink-0 text-[#d97706] dark:text-amber-400" />
+                            <span>
+                              {isThai
+                                ? "ชั้นที่ 1 เต็มหรือความจุไม่พอ — สามารถคลิกเลือก \"ชั้นที่ 2 (L2)\" ด้านบนเพื่อวางซ้อนได้"
+                                : "Layer 1 is full or over capacity — you can select Layer 2 (L2) above."}
+                            </span>
+                          </div>
+                        )}
+
+                      {relocateDestinationEval.selectedLayerEval &&
+                        !relocateDestinationEval.selectedLayerEval.canSelect && (
+                          <div
+                            data-testid="relocate-block-alert"
+                            className="flex items-start gap-1.5 rounded-[4px] border border-[#fca5a5] bg-[#fef2f2] px-2.5 py-1.5 text-[11px] font-semibold text-[#991b1b] dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+                          >
+                            <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[#bb0000] dark:text-rose-400" />
+                            <span>
+                              {isThai
+                                ? relocateDestinationEval.selectedLayerEval.blockReasonTh
+                                : relocateDestinationEval.selectedLayerEval.blockReasonEn}
+                            </span>
+                          </div>
+                        )}
+
+                      {!relocateDestinationEval.layer1.canSelect &&
+                        !relocateDestinationEval.layer2.canSelect &&
+                        !relocateDestinationEval.selectedLayerEval && (
+                          <div
+                            data-testid="relocate-block-alert"
+                            className="flex items-start gap-1.5 rounded-[4px] border border-[#fca5a5] bg-[#fef2f2] px-2.5 py-1.5 text-[11px] font-semibold text-[#991b1b] dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+                          >
+                            <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[#bb0000] dark:text-rose-400" />
+                            <span>
+                              {isThai
+                                ? "ตะกร้านี้เต็มความจุหรือไม่สามารถรับรายการที่เลือกได้ทั้ง 2 ชั้น กรุณาเลือกตะกร้าปลายทางอื่น"
+                                : "Both layers on this basket are full or cannot accept the queued batches. Please choose another destination."}
+                            </span>
+                          </div>
+                        )}
+
+                      {!relocateDestinationEval.isBlueBasket &&
+                        relocateDestinationEval.effectiveLayer === 2 &&
+                        relocateDestinationEval.layer1.existingCount === 0 &&
+                        relocateDestinationEval.layer2.canSelect && (
+                          <div className="flex items-start gap-1.5 rounded-[4px] border border-[#fcd34d] bg-[#fffbeb] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#92400e] dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200">
+                            <AlertTriangle size={12} className="mt-0.5 shrink-0 text-[#d97706] dark:text-amber-400" />
+                            <span>
+                              {isThai
+                                ? "หมายเหตุ: ชั้นที่ 1 ของตำแหน่งนี้ยังว่างอยู่ (สามารถยืนยันวางชั้นที่ 2 ได้)"
+                                : "Note: Layer 1 is currently empty (Layer 2 confirmation is allowed)."}
+                            </span>
+                          </div>
+                        )}
+                    </div>
+                  )}
+
                   {/* Clean Hairline-Divided Relocation Summary */}
                   <div className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f] border-y border-[#e5eaee] dark:border-[#1e3a5f] text-[12px]">
                     <div className="flex items-center justify-between py-1.5">
@@ -10424,6 +10778,14 @@ export function SlitFilmManagement({
                       </span>
                       <span className="font-mono font-bold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
                         {relocateBatchList.length} {isThai ? "รายการ" : "items"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "ความกว้างรวมที่จะย้าย" : "Total width"}
+                      </span>
+                      <span className="font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
+                        {relocateTotalWidthMm.toLocaleString()} {isThai ? "มม." : "mm"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between py-1.5">
@@ -10448,12 +10810,15 @@ export function SlitFilmManagement({
                       </span>
                       <span
                         className={`font-mono font-bold truncate text-right ${
-                          normalizedDestination
+                          relocateDestinationEval?.selectedLayerEval &&
+                          !relocateDestinationEval.selectedLayerEval.canSelect
+                            ? "text-[#bb0000] dark:text-rose-400"
+                            : resolvedDestinationDisplay
                             ? "text-[#107e3e] dark:text-emerald-400"
                             : "text-[#8c96a0] dark:text-slate-500"
                         }`}
                       >
-                        {normalizedDestination || "-"}
+                        {resolvedDestinationDisplay || "-"}
                       </span>
                     </div>
                   </div>
@@ -10461,12 +10826,21 @@ export function SlitFilmManagement({
                   {/* Confirm Relocation Action */}
                   <button
                     type="button"
+                    data-testid="relocate-confirm-btn"
                     onClick={handleConfirmRelocation}
                     disabled={!canConfirmRelocate}
                     className={`${relocateBtnSuccess} w-full h-[34px]`}
                   >
                     <Check size={14} className="shrink-0" />
-                    <span>{isThai ? "ยืนยันการย้าย Layout" : "Confirm Relocation"}</span>
+                    <span>
+                      {relocateDestinationEval?.selectedLayerEval?.canSelect
+                        ? isThai
+                          ? `ยืนยันการย้าย Layout (ชั้นที่ ${relocateDestinationEval.selectedLayerEval.layer})`
+                          : `Confirm Relocation (Layer ${relocateDestinationEval.selectedLayerEval.layer})`
+                        : isThai
+                        ? "ยืนยันการย้าย Layout"
+                        : "Confirm Relocation"}
+                    </span>
                   </button>
                 </div>
               </section>
