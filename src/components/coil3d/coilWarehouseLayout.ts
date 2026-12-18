@@ -126,6 +126,53 @@ export const PYRAMID_LEVEL_DY = Math.sqrt(
   Math.max(0.01, (2 * COIL_OUTER_RADIUS) ** 2 - (SLOT_SPACING_Z / 2) ** 2)
 );
 
+/**
+ * Computes the world X coordinate for a given door/row in the 3D warehouse bay.
+ * - For Bay E7-E8 (Door E7) & Bay H9-H10 (Door H9): Row 1 starts from the inside (center aisle)
+ *   and counts outward to the left (-X), symmetrically mirroring Door E8 / H10.
+ * - For Building H7 (Door H7 at left -X): Row 1 starts from the inside (right wall +X)
+ *   and counts leftward (-X) toward Door H7.
+ * - Other bays (05, 21) keep standard left-to-right row numbering.
+ */
+export function getRowWorldX(params: {
+  groupId: BuildingGroupId;
+  door: string;
+  doorIdx: number;
+  isDualDoor: boolean;
+  row: number;
+  rowCount: number;
+}): number {
+  const { groupId, door, doorIdx, isDualDoor, row, rowCount } = params;
+  const doorZoneWidthX = rowCount * ROW_SPACING_X;
+  const upperDoor = door.toUpperCase();
+
+  if (isDualDoor) {
+    if (doorIdx === 0) {
+      if (
+        (groupId === "E7-E8" && upperDoor === "E7") ||
+        (groupId === "H9-H10" && upperDoor === "H9")
+      ) {
+        // Start at inside (closest to center gap x = 0) and go left (-X)
+        const insideStartX = -DOOR_GAP_X / 2 - ROW_SPACING_X / 2;
+        return insideStartX - (row - 1) * ROW_SPACING_X;
+      }
+      const blockStartX = -DOOR_GAP_X / 2 - doorZoneWidthX + ROW_SPACING_X / 2;
+      return blockStartX + (row - 1) * ROW_SPACING_X;
+    }
+    const blockStartX = DOOR_GAP_X / 2 + ROW_SPACING_X / 2;
+    return blockStartX + (row - 1) * ROW_SPACING_X;
+  }
+
+  if (groupId === "H7") {
+    // Door H7 is at left (-X); start Row 1 at inside (+X) and count leftward toward Door H7
+    const insideStartX = doorZoneWidthX / 2 - ROW_SPACING_X / 2;
+    return insideStartX - (row - 1) * ROW_SPACING_X;
+  }
+
+  const blockStartX = -doorZoneWidthX / 2 + ROW_SPACING_X / 2;
+  return blockStartX + (row - 1) * ROW_SPACING_X;
+}
+
 export interface WarehouseSlot3D {
   slotKey: string;
   groupId: BuildingGroupId;
@@ -1049,26 +1096,20 @@ export function buildBuildingWarehouseLayout(
       : defaultFrontSlotZ;
 
   const getSlotWorldPosition = (
+    door: string,
     doorIdx: number,
     row: number,
     slotIndex: number,
     level: number
   ) => {
-    // Row X coordinate: rows arranged side-by-side along the road
-    let blockStartX: number;
-    if (isDualDoor) {
-      if (doorIdx === 0) {
-        // Left door block (e.g. E7 or H9)
-        blockStartX = -DOOR_GAP_X / 2 - doorZoneWidthX + ROW_SPACING_X / 2;
-      } else {
-        // Right door block (e.g. E8 or H10)
-        blockStartX = DOOR_GAP_X / 2 + ROW_SPACING_X / 2;
-      }
-    } else {
-      blockStartX = -doorZoneWidthX / 2 + ROW_SPACING_X / 2;
-    }
-
-    const x = blockStartX + (row - 1) * ROW_SPACING_X;
+    const x = getRowWorldX({
+      groupId: baseGroup.id,
+      door,
+      doorIdx,
+      isDualDoor,
+      row,
+      rowCount,
+    });
 
     // Pyramid Z coordinate: S1 closest to road (+Z), subsequent slots going back (-Z)
     // Level 2 shifts -0.5 slot along Z to nest in groove between S(i) and S(i+1)
@@ -1103,7 +1144,7 @@ export function buildBuildingWarehouseLayout(
       rowPlacements.forEach(({ coil, level, slotIndex }) => {
         usedLevelsSet.add(level);
 
-        const pos = getSlotWorldPosition(doorIdx, row, slotIndex, level);
+        const pos = getSlotWorldPosition(door, doorIdx, row, slotIndex, level);
         const pendingSap = isCoilPendingSap(coil, sapMap);
         const blocked = isCoilBlocked(coil);
         const reserved = coil.status === "staged";
@@ -1160,7 +1201,7 @@ export function buildBuildingWarehouseLayout(
         const floorKey = `${door}-R${row}-S${s}`;
         if (occupiedFloorKeySet.has(floorKey)) continue;
 
-        const pos = getSlotWorldPosition(doorIdx, row, s, 1);
+        const pos = getSlotWorldPosition(door, doorIdx, row, s, 1);
         const slot: WarehouseSlot3D = {
           slotKey: `${door}-R${row}-L1-S${s}`,
           groupId: group.id,

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
+  BuildingGroupId,
   BuildingLayoutResult,
   COIL_INNER_RADIUS,
   COIL_OUTER_RADIUS,
@@ -13,6 +14,7 @@ import {
   SLOT_SPACING_Z,
   WarehouseSlot3D,
   SlotVisualStatus,
+  getRowWorldX,
 } from "./coilWarehouseLayout";
 
 export type CameraPreset = "isometric" | "top" | "front" | "side" | "reset";
@@ -120,6 +122,7 @@ function createDoorSignTexture(doorCode: string): THREE.CanvasTexture {
  * Generates procedural brushed concrete floor with forklift road lane & safety lines.
  */
 function createWarehouseFloorTexture(
+  groupId: BuildingGroupId,
   slabWidth: number,
   slabDepth: number,
   doors: string[],
@@ -317,22 +320,22 @@ function createWarehouseFloorTexture(
     rowLabelY = Math.min(1024 - 44, Math.round(worldZToPx(frontSlotZ + 1.25)));
   }
 
-  if (doors.length >= 2) {
-    const leftStartX = -DOOR_GAP_X / 2 - doorZoneWidthX + ROW_SPACING_X / 2;
-    const rightStartX = DOOR_GAP_X / 2 + ROW_SPACING_X / 2;
+  const isDualDoor = doors.length >= 2;
+  doors.forEach((door, doorIdx) => {
     for (let r = 1; r <= rowCount; r++) {
-      const lx = worldXToPx(leftStartX + (r - 1) * ROW_SPACING_X);
-      const rx = worldXToPx(rightStartX + (r - 1) * ROW_SPACING_X);
-      ctx.fillText(`R${r}`, lx, rowLabelY);
+      const rx = worldXToPx(
+        getRowWorldX({
+          groupId,
+          door,
+          doorIdx,
+          isDualDoor,
+          row: r,
+          rowCount,
+        })
+      );
       ctx.fillText(`R${r}`, rx, rowLabelY);
     }
-  } else {
-    const startX = -doorZoneWidthX / 2 + ROW_SPACING_X / 2;
-    for (let r = 1; r <= rowCount; r++) {
-      const cx = worldXToPx(startX + (r - 1) * ROW_SPACING_X);
-      ctx.fillText(`R${r}`, cx, rowLabelY);
-    }
-  }
+  });
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -821,6 +824,7 @@ export class CoilWarehouseSceneEngine {
 
     // 1. Concrete Warehouse Slab
     const floorTex = createWarehouseFloorTexture(
+      layout.group.id,
       W,
       D,
       layout.doors,
