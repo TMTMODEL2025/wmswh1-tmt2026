@@ -60,6 +60,7 @@ import { CoilWarehouse3DView } from "./coil3d/CoilWarehouse3DView";
 import { CoilInboundPlanView } from "./CoilInboundPlanView";
 import {
   BUILDING_GROUPS,
+  BuildingGroupId,
   DEFAULT_BASE_SLOTS_PER_ROW,
   MAX_BASE_SLOTS_PER_ROW,
   MAX_STACK_LEVEL,
@@ -73,6 +74,14 @@ import {
   parseCoilLocationTo3D,
   validateCoilPlacementLocation,
 } from "./coil3d/coilWarehouseLayout";
+import {
+  PYRAMID_LEVELS_TOP_DOWN,
+  buildRelocateLocationCode,
+  computeRelocateOccupancyCounts,
+  evaluateRelocatePickerRow,
+  getBuildingGroupById,
+  getRowsForBuildingGroup,
+} from "../utils/coilRelocatePicker";
 import { cleanBarcode } from "../utils/barcodeUtils";
 import { showToast } from "../utils/swalUtils";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -2442,8 +2451,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   // ============================================================================
   // Tab 4 State: ย้าย Layout (Relocate Layout)
   // ============================================================================
-  const [relocateTargetLocation, setRelocateTargetLocation] = useState<string>("CL2-A01");
+  const [relocateTargetLocation, setRelocateTargetLocation] = useState<string>("");
   const [relocateScanInput, setRelocateScanInput] = useState<string>("");
+  const [relocateCameraTarget, setRelocateCameraTarget] = useState<"batch" | "location">("batch");
+  const [relocateMethod, setRelocateMethod] = useState<"scan_input" | "guided_popup">("scan_input");
+  const [isRelocatePickerOpen, setIsRelocatePickerOpen] = useState<boolean>(false);
+  const [relocatePickerGroup, setRelocatePickerGroup] = useState<BuildingGroupId | "">("");
+  const [relocatePickerDoor, setRelocatePickerDoor] = useState<string>("");
+  const [relocatePickerRow, setRelocatePickerRow] = useState<number | null>(null);
+  const [relocatePickerLevel, setRelocatePickerLevel] = useState<StackLevel | null>(null);
+  const [relocatePickerSeq, setRelocatePickerSeq] = useState<number | null>(null);
+  const relocateTargetInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedRelocateBatches, setSelectedRelocateBatches] = useState<string[]>([]);
   const RELOCATE_PAGE_SIZE = 20;
   const [relocatePage, setRelocatePage] = useState<number>(1);
@@ -2664,6 +2682,70 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       warehouseBaseSlotsPerRow
     );
   }, [relocateTargetLocation, activeStockCoils, selectedRelocateBatches, warehouseBaseSlotsPerRow]);
+
+  const relocateOccupancyCounts = useMemo(() => {
+    if (!isRelocatePickerOpen) {
+      return { byGroup: {}, byDoor: {}, byDoorRow: {} } as {
+        byGroup: Record<string, number>;
+        byDoor: Record<string, number>;
+        byDoorRow: Record<string, number>;
+      };
+    }
+    return computeRelocateOccupancyCounts(activeStockCoils, selectedRelocateBatches);
+  }, [isRelocatePickerOpen, activeStockCoils, selectedRelocateBatches]);
+
+  const relocatePickerRowInfo = useMemo(() => {
+    if (!isRelocatePickerOpen || !relocatePickerDoor || !relocatePickerRow) return null;
+    return evaluateRelocatePickerRow(
+      relocatePickerDoor,
+      relocatePickerRow,
+      activeStockCoils,
+      selectedRelocateBatches,
+      warehouseBaseSlotsPerRow
+    );
+  }, [
+    isRelocatePickerOpen,
+    relocatePickerDoor,
+    relocatePickerRow,
+    activeStockCoils,
+    selectedRelocateBatches,
+    warehouseBaseSlotsPerRow,
+  ]);
+
+  const relocatePickerComposedLocation = useMemo(
+    () =>
+      buildRelocateLocationCode(
+        relocatePickerDoor,
+        relocatePickerRow,
+        relocatePickerLevel,
+        relocatePickerSeq
+      ),
+    [relocatePickerDoor, relocatePickerRow, relocatePickerLevel, relocatePickerSeq]
+  );
+
+  const openRelocatePickerModal = () => {
+    setRelocateMethod("guided_popup");
+    const existing = relocateTargetLocation.trim().toUpperCase();
+    if (existing && hasAssignedWarehouseLocation(existing)) {
+      const parsed = parseCoilLocationTo3D(existing);
+      setRelocatePickerGroup(parsed.groupId);
+      setRelocatePickerDoor(parsed.door);
+      setRelocatePickerRow(parsed.row || null);
+      const lv =
+        parsed.explicitLevel && parsed.explicitLevel >= 1 && parsed.explicitLevel <= 4
+          ? (parsed.explicitLevel as StackLevel)
+          : null;
+      setRelocatePickerLevel(lv);
+      setRelocatePickerSeq(parsed.explicitSlotIndex || null);
+    } else {
+      setRelocatePickerGroup("");
+      setRelocatePickerDoor("");
+      setRelocatePickerRow(null);
+      setRelocatePickerLevel(null);
+      setRelocatePickerSeq(null);
+    }
+    setIsRelocatePickerOpen(true);
+  };
 
   const handleSelectInboundLevel = (level: StackLevel) => {
     if (!inboundRowOccupancy) return;
@@ -4460,8 +4542,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     );
   };
 
-  const handleConfirmRelocate = async () => {
-    const target = relocateTargetLocation.trim().toUpperCase();
+  const handleConfirmRelocate = async (overrideTargetLocation?: string) => {
+    const target = (overrideTargetLocation ?? relocateTargetLocation).trim().toUpperCase();
     if (!target) {
       showToast(isThai ? "กรุณาเลือกหรือระบุ Layout ปลายทาง" : "Please specify target Layout", "warning");
       return;
@@ -4512,6 +4594,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     }
 
     setSelectedRelocateBatches([]);
+    setRelocateTargetLocation("");
+    setIsRelocatePickerOpen(false);
     playBeep("success");
     showToast(
       isThai
@@ -10011,316 +10095,506 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       {/* =====================================================================
           TAB 4: ย้าย LAYOUT (RELOCATE COIL LAYOUT & BAY CAPACITY)
          ===================================================================== */}
-      {activeMode === "relocate_layout" && (
-        <div className="space-y-3">
-          {/* Bay Capacity Overview Grid (from coil_layouts) — hidden per user request */}
-          {false && (
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MapPin size={16} className="text-purple-500" />
-                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                  {isThai
-                    ? "ผังพื้นที่จัดเก็บเหล็กม้วน (Coil Layout Bays - คลิกเพื่อเลือกเป็นปลายทางย้าย)"
-                    : "Coil Storage Layout Bays (Click to select destination)"}
+      {activeMode === "relocate_layout" && (() => {
+        const selectedRelocateSet = new Set(selectedRelocateBatches);
+        const selectedRelocateWeightKg = activeStockCoils.reduce(
+          (sum, c) => (selectedRelocateSet.has(c.batch) ? sum + (Number(c.weightKg) || 0) : sum),
+          0
+        );
+        const selectedRelocateTons = Number((selectedRelocateWeightKg / 1000).toFixed(2));
+        const trimmedTargetLoc = relocateTargetLocation.trim();
+        const isTargetLocInvalid = Boolean(
+          relocatePlacementValidation && !relocatePlacementValidation.valid
+        );
+
+        const totalRelocatePages = Math.max(
+          1,
+          Math.ceil(activeStockCoils.length / RELOCATE_PAGE_SIZE)
+        );
+        const safeRelocatePage = Math.min(Math.max(1, relocatePage), totalRelocatePages);
+        const startIdx = (safeRelocatePage - 1) * RELOCATE_PAGE_SIZE;
+        const pagedRelocateCoils = activeStockCoils.slice(
+          startIdx,
+          startIdx + RELOCATE_PAGE_SIZE
+        );
+        const startNum = activeStockCoils.length === 0 ? 0 : startIdx + 1;
+        const endNum = Math.min(
+          safeRelocatePage * RELOCATE_PAGE_SIZE,
+          activeStockCoils.length
+        );
+        const maxPageButtons = 5;
+        let pageStart = Math.max(1, safeRelocatePage - Math.floor(maxPageButtons / 2));
+        const pageEnd = Math.min(totalRelocatePages, pageStart + maxPageButtons - 1);
+        pageStart = Math.max(1, pageEnd - maxPageButtons + 1);
+        const pageNumbers: number[] = [];
+        for (let p = pageStart; p <= pageEnd; p++) {
+          pageNumbers.push(p);
+        }
+
+        return (
+        <div className="space-y-2">
+          {/* Unified Compact SAP Fiori 4-Column KPI Strip (aligned with Transport Operations) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+            <div className="px-3 py-1.5 sm:px-3.5 sm:py-2 min-w-0">
+              <div className="truncate text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
+                {isThai ? "เหล็กม้วนพร้อมย้าย" : "Relocatable Coils"}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                <span className="font-mono text-[15px] sm:text-[16px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-white">
+                  {activeStockCoils.length.toLocaleString()}
+                </span>
+                <span className="text-[10.5px] font-medium text-[#556b82] dark:text-slate-400">
+                  {isThai ? "ม้วน" : "coils"}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsAddZoneModalOpen(!isAddZoneModalOpen)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 cursor-pointer flex items-center gap-1"
-              >
-                <Plus size={13} />
-                <span>{isThai ? "เพิ่มโซน Layout ใหม่" : "Add Layout Zone"}</span>
-              </button>
             </div>
 
-            {isAddZoneModalOpen && (
-              <form
-                onSubmit={handleAddNewLayoutZone}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-[#0c1930] border border-purple-400/40 grid grid-cols-1 sm:grid-cols-4 gap-2"
-              >
-                <input
-                  type="text"
-                  value={newZoneCode}
-                  onChange={(e) => setNewZoneCode(e.target.value)}
-                  placeholder="รหัส Bay เช่น CL1-C01"
-                  required
-                  className="px-2.5 py-1.5 rounded text-xs font-mono border border-slate-300 dark:border-[#1e3a5f]"
-                />
-                <input
-                  type="text"
-                  value={newZoneName}
-                  onChange={(e) => setNewZoneName(e.target.value)}
-                  placeholder="ชื่อโซน เช่น Bay CL1 โซน C1"
-                  className="px-2.5 py-1.5 rounded text-xs border border-slate-300 dark:border-[#1e3a5f]"
-                />
-                <input
-                  type="number"
-                  value={newZoneCapTons}
-                  onChange={(e) => setNewZoneCapTons(e.target.value)}
-                  placeholder="ความจุ (ตัน)"
-                  className="px-2.5 py-1.5 rounded text-xs font-mono border border-slate-300 dark:border-[#1e3a5f]"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded bg-purple-600 text-white text-xs font-bold cursor-pointer"
+            <div
+              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 min-w-0 ${
+                selectedRelocateBatches.length > 0 ? "bg-purple-50/60 dark:bg-purple-950/25" : ""
+              }`}
+            >
+              <div className="truncate text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
+                {isThai ? "เลือกเข้าคิวย้าย" : "Selected Queue"}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                <span
+                  className={`font-mono text-[15px] sm:text-[16px] font-bold leading-tight tabular-nums ${
+                    selectedRelocateBatches.length > 0
+                      ? "text-purple-600 dark:text-purple-400"
+                      : "text-[#6a6d70] dark:text-slate-400"
+                  }`}
                 >
-                  {isThai ? "บันทึกโซนใหม่" : "Save Zone"}
-                </button>
-              </form>
-            )}
+                  {selectedRelocateBatches.length.toLocaleString()}
+                </span>
+                <span className="text-[10.5px] font-medium text-[#556b82] dark:text-slate-400">
+                  {isThai ? "ม้วน" : "coils"}
+                </span>
+              </div>
+            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              {bayUtilizationList.map((b) => {
-                const isSelectedTarget =
-                  relocateTargetLocation.toUpperCase() === b.bayCode.toUpperCase();
-                return (
-                  <div
-                    key={b.id}
-                    onClick={() => setRelocateTargetLocation(b.bayCode)}
-                    className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
-                      isSelectedTarget
-                        ? "border-purple-500 bg-purple-500/10 shadow-sm"
-                        : "border-slate-200 dark:border-[#1e3a5f] bg-slate-50/50 dark:bg-[#0c1930]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-extrabold text-xs text-purple-400">
-                        {b.bayCode}
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {b.coilCount} {isThai ? "ม้วน" : "coils"}
-                      </span>
-                    </div>
-                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {b.zoneName}
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono">
-                      <span>
-                        {b.weightTons} / {b.maxCapacityTons} T
-                      </span>
-                      <span className="font-bold text-sky-400">{b.percent}%</span>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="px-3 py-1.5 sm:px-3.5 sm:py-2 min-w-0">
+              <div className="truncate text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
+                {isThai ? "น้ำหนักคิวย้ายรวม" : "Selected Weight"}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                <span className="font-mono text-[15px] sm:text-[16px] font-bold leading-tight tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  {selectedRelocateTons.toLocaleString()}
+                </span>
+                <span className="text-[10.5px] font-medium text-[#556b82] dark:text-slate-400 truncate">
+                  {isThai
+                    ? `ตัน (${selectedRelocateWeightKg.toLocaleString()} kg)`
+                    : `T (${selectedRelocateWeightKg.toLocaleString()} kg)`}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 min-w-0 ${
+                isTargetLocInvalid ? "bg-[#fff5f5] dark:bg-red-950/30" : ""
+              }`}
+            >
+              <div className="truncate text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
+                {isThai ? "Layout ปลายทาง" : "Target Layout"}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                <span
+                  className={`font-mono text-[14px] sm:text-[15px] font-bold leading-tight truncate ${
+                    !trimmedTargetLoc
+                      ? "text-slate-400 dark:text-slate-500"
+                      : isTargetLocInvalid
+                      ? "text-[#bb0000] dark:text-red-400"
+                      : "text-[#107e3e] dark:text-emerald-400"
+                  }`}
+                >
+                  {trimmedTargetLoc || (isThai ? "ยังไม่ระบุ" : "Not set")}
+                </span>
+              </div>
             </div>
           </div>
-          )}
 
-          {/* Scan & Select Coils to Relocate */}
-          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
-            <form onSubmit={(e) => handleRelocateScanAdd(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {/* Scan & Select Coils to Relocate + Flush Compact Table */}
+          <div className="overflow-hidden bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <form onSubmit={(e) => handleRelocateScanAdd(e)} className="p-2.5 sm:p-3 space-y-2">
+              {/* Step 1: Scan or Key-in Coil Barcode */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-[10.5px] font-semibold text-[#556b82] dark:text-slate-300 mb-1">
                   {isThai ? "1. สแกนบาร์โค้ดม้วนเหล็กที่ต้องการย้าย" : "1. Scan Coil Barcode"}
                 </label>
-                <input
-                  type="text"
-                  value={relocateScanInput}
-                  onChange={(e) => setRelocateScanInput(e.target.value)}
-                  placeholder={isThai ? "สแกนรหัส Batch เพื่อเพิ่มเข้าคิวย้าย..." : "Scan Batch..."}
-                  className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100"
-                />
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={relocateScanInput}
+                    onChange={(e) => setRelocateScanInput(e.target.value)}
+                    placeholder={isThai ? "สแกนหรือพิมพ์รหัส Batch เพื่อเพิ่มเข้าคิวย้าย..." : "Scan or type Batch..."}
+                    className="flex-1 min-w-0 h-[28px] px-2 rounded-[4px] !text-[11px] font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:border-purple-600 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRelocateCameraTarget("batch");
+                      setIsCameraOpen(true);
+                    }}
+                    className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
+                    title={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Open camera to scan Batch"}
+                  >
+                    <Camera size={12} />
+                    <span>{isThai ? "สแกน" : "Scan"}</span>
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  {isThai ? "2. เลือกหรือพิมพ์ Layout ปลายทาง" : "2. Target Layout Bay"}
-                </label>
-                <input
-                  type="text"
-                  value={relocateTargetLocation}
-                  onChange={(e) => setRelocateTargetLocation(e.target.value.toUpperCase())}
-                  className={`w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 ${
-                    relocatePlacementValidation && !relocatePlacementValidation.valid
-                      ? "border-red-500 text-red-600 dark:text-red-400"
-                      : "border-[#b9c9d2] dark:border-[#1e3a5f]"
-                  }`}
-                />
-                {relocatePlacementValidation && !relocatePlacementValidation.valid && (
-                  <p className="mt-1 text-[10.5px] font-bold text-red-600 dark:text-red-400 flex items-start gap-1">
-                    <AlertTriangle size={12} className="shrink-0 mt-0.5" />
-                    <span>
+
+              {/* Shown immediately after scanning or selecting coil(s): 2 Relocation Method Options */}
+              {selectedRelocateBatches.length > 0 && (
+                <div className="p-2 rounded-[5px] bg-purple-50/70 dark:bg-purple-950/25 border border-purple-200 dark:border-purple-800/70 space-y-2">
+                  {/* Selected Coils Queue Chips */}
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[10.5px] font-bold text-purple-700 dark:text-purple-300">
+                        {isThai
+                          ? `ม้วนที่เลือกย้าย (${selectedRelocateBatches.length}):`
+                          : `Selected (${selectedRelocateBatches.length}):`}
+                      </span>
+                      {selectedRelocateBatches.map((batchCode) => {
+                        const rec = activeStockCoils.find((c) => c.batch === batchCode);
+                        return (
+                          <span
+                            key={batchCode}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-[#0c1930] border border-purple-300 dark:border-purple-700 text-[10.5px] font-mono font-bold text-purple-700 dark:text-purple-200 leading-none"
+                          >
+                            <span>{batchCode}</span>
+                            {rec?.location && rec.location !== "-" && (
+                              <span className="text-[9.5px] font-normal text-slate-400">
+                                ({rec.location})
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedRelocateBatches((prev) =>
+                                  prev.filter((b) => b !== batchCode)
+                                )
+                              }
+                              className="text-slate-400 hover:text-red-500 cursor-pointer ml-0.5 inline-flex items-center"
+                              title={isThai ? "นำออก" : "Remove"}
+                            >
+                              <X size={10} />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRelocateBatches([])}
+                      className="h-[22px] px-1.5 rounded-[3px] !text-[10px] font-semibold leading-none text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                    >
+                      {isThai ? "ล้างทั้งหมด" : "Clear all"}
+                    </button>
+                  </div>
+
+                  {/* 2 Relocation Destination Methods */}
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-bold text-[#32363a] dark:text-slate-200">
+                      {isThai ? "เลือกวิธีกำหนด Layout ปลายทาง (2 แบบ):" : "Choose Relocation Method (2 Options):"}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRelocateMethod("scan_input");
+                          setTimeout(() => relocateTargetInputRef.current?.focus(), 60);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-[4px] border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                          relocateMethod === "scan_input"
+                            ? "border-[#087eaf] bg-white dark:bg-[#0f1d38] ring-1 ring-[#087eaf]/30 shadow-xs"
+                            : "border-[#d9e0e5] dark:border-[#1e3a5f] bg-white/80 dark:bg-[#0c1930]/80 hover:border-[#087eaf]"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-[#087eaf] text-white !text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                          1
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="!text-[11px] font-bold leading-tight text-[#1d2d3e] dark:text-white flex items-center gap-1">
+                            <Camera size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                            <span className="truncate">
+                              {isThai
+                                ? "สแกน / เลือกหรือพิมพ์ Layout ปลายทาง"
+                                : "Scan or Type Target Layout"}
+                            </span>
+                          </div>
+                          <div className="!text-[10px] leading-tight text-[#6a6d70] dark:text-slate-400 mt-0.5 truncate">
+                            {isThai
+                              ? "กรอกหรือเปิดกล้องสแกนป้าย Layout ปลายทางโดยตรง"
+                              : "Direct input or camera scan for target Layout"}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={openRelocatePickerModal}
+                        className={`px-2.5 py-1.5 rounded-[4px] border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                          relocateMethod === "guided_popup"
+                            ? "border-purple-500 bg-white dark:bg-[#0f1d38] ring-1 ring-purple-500/30 shadow-xs"
+                            : "border-[#d9e0e5] dark:border-[#1e3a5f] bg-white/80 dark:bg-[#0c1930]/80 hover:border-purple-400"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-purple-600 text-white !text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                          2
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="!text-[11px] font-bold leading-tight text-[#1d2d3e] dark:text-white flex items-center gap-1">
+                            <Building2 size={12} className="text-purple-500 shrink-0" />
+                            <span className="truncate">
+                              {isThai
+                                ? "เลือกจากป๊อปอัพผัง 2D (อาคาร → ประตู → แถว → กดเลือก 2D)"
+                                : "Guided 2D Popup (Building → Door → Row → Pick on 2D)"}
+                            </span>
+                          </div>
+                          <div className="!text-[10px] leading-tight text-[#6a6d70] dark:text-slate-400 mt-0.5 truncate">
+                            {isThai
+                              ? "แสดงผัง 2D ของแถวที่เลือก พร้อมกดเลือกชั้นและลำดับที่ว่างได้ทันที"
+                              : "Shows 2D row layout to tap open level & slot directly"}
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Target Layout Input (Method 1) + Confirm Button */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-end">
+                <div className="sm:col-span-8">
+                  <label className="block text-[10.5px] font-semibold text-[#556b82] dark:text-slate-300 mb-1">
+                    {isThai ? "2. เลือกหรือพิมพ์ Layout ปลายทาง" : "2. Target Layout Bay"}
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <input
+                      ref={relocateTargetInputRef}
+                      type="text"
+                      value={relocateTargetLocation}
+                      onChange={(e) => {
+                        setRelocateMethod("scan_input");
+                        setRelocateTargetLocation(e.target.value.toUpperCase());
+                      }}
+                      placeholder={isThai ? "ระบุ Layout ปลายทาง..." : "Enter target Layout..."}
+                      className={`flex-1 min-w-0 h-[28px] px-2 rounded-[4px] !text-[11px] font-mono font-bold border bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:outline-none ${
+                        isTargetLocInvalid
+                          ? "border-red-500 text-red-600 dark:text-red-400"
+                          : "border-[#b9c9d2] dark:border-[#1e3a5f] focus:border-[#087eaf] dark:focus:border-[#38bdf8]"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRelocateMethod("scan_input");
+                        setRelocateCameraTarget("location");
+                        setIsCameraOpen(true);
+                      }}
+                      className="h-[28px] px-2 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
+                      title={isThai ? "เปิดกล้องสแกนบาร์โค้ด Layout ปลายทาง" : "Open camera to scan target Layout"}
+                    >
+                      <Camera size={12} />
+                      <span>{isThai ? "สแกน" : "Scan"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openRelocatePickerModal}
+                      className="h-[28px] px-2 rounded-[4px] !text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] active:scale-[0.98] inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                      title={isThai ? "เปิดป๊อปอัพเลือก อาคาร → ประตู → แถว → ชั้น → ลำดับ" : "Open guided location picker"}
+                    >
+                      <Building2 size={12} />
+                      <span>{isThai ? "เลือกพิกัด" : "Pick"}</span>
+                    </button>
+                  </div>
+                  {relocatePlacementValidation && !relocatePlacementValidation.valid && (
+                    <p className="mt-1 text-[10px] font-bold text-red-600 dark:text-red-400 flex items-start gap-1">
+                      <AlertTriangle size={11} className="shrink-0 mt-0.5" />
+                      <span>
+                        {isThai
+                          ? relocatePlacementValidation.reasonTh
+                          : relocatePlacementValidation.reasonEn}
+                      </span>
+                    </p>
+                  )}
+                </div>
+                <div className="sm:col-span-4">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmRelocate()}
+                    className="w-full h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-xs"
+                  >
+                    <ArrowRightLeft size={12} className="shrink-0" />
+                    <span className="truncate">
                       {isThai
-                        ? relocatePlacementValidation.reasonTh
-                        : relocatePlacementValidation.reasonEn}
+                        ? trimmedTargetLoc
+                          ? `ยืนยันย้าย (${selectedRelocateBatches.length} ม้วน → ${trimmedTargetLoc})`
+                          : `ยืนยันย้าย Layout (${selectedRelocateBatches.length} ม้วน)`
+                        : `Confirm Relocate (${selectedRelocateBatches.length})`}
                     </span>
-                  </p>
-                )}
-              </div>
-              <div className="flex items-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleConfirmRelocate}
-                  className="w-full h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 text-white cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-                >
-                  <ArrowRightLeft size={13} />
-                  <span>
-                    {isThai
-                      ? `ยืนยันย้าย Layout (${selectedRelocateBatches.length} ม้วน -> ${relocateTargetLocation})`
-                      : `Confirm Relocate (${selectedRelocateBatches.length})`}
-                  </span>
-                </button>
+                  </button>
+                </div>
               </div>
             </form>
 
-            {/* Selectable Stock Coils for Relocation (20 items/page) */}
-            {(() => {
-              const totalRelocatePages = Math.max(
-                1,
-                Math.ceil(activeStockCoils.length / RELOCATE_PAGE_SIZE)
-              );
-              const safeRelocatePage = Math.min(Math.max(1, relocatePage), totalRelocatePages);
-              const startIdx = (safeRelocatePage - 1) * RELOCATE_PAGE_SIZE;
-              const pagedRelocateCoils = activeStockCoils.slice(
-                startIdx,
-                startIdx + RELOCATE_PAGE_SIZE
-              );
-              const startNum = activeStockCoils.length === 0 ? 0 : startIdx + 1;
-              const endNum = Math.min(
-                safeRelocatePage * RELOCATE_PAGE_SIZE,
-                activeStockCoils.length
-              );
-              const maxPageButtons = 5;
-              let pageStart = Math.max(1, safeRelocatePage - Math.floor(maxPageButtons / 2));
-              const pageEnd = Math.min(totalRelocatePages, pageStart + maxPageButtons - 1);
-              pageStart = Math.max(1, pageEnd - maxPageButtons + 1);
-              const pageNumbers: number[] = [];
-              for (let p = pageStart; p <= pageEnd; p++) {
-                pageNumbers.push(p);
-              }
-
-              return (
-                <>
-                  <div className="overflow-x-auto pt-2">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr>
-                          <th className="w-10 text-center">เลือก</th>
-                          <th>Batch / Barcode</th>
-                          <th>{isThai ? "เกรด & ขนาด" : "Spec"}</th>
-                          <th>{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
-                          <th>{isThai ? "Layout ปัจจุบัน" : "Current Layout"}</th>
-                          <th>{isThai ? "Layout เดิม" : "Previous Layout"}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagedRelocateCoils.map((c) => {
-                          const isSelected = selectedRelocateBatches.includes(c.batch);
-                          return (
-                            <tr
-                              key={c.id}
-                              onClick={() =>
-                                setSelectedRelocateBatches((prev) =>
-                                  isSelected ? prev.filter((b) => b !== c.batch) : [...prev, c.batch]
-                                )
-                              }
-                            >
-                              <td className="text-center">
-                                <input type="checkbox" checked={isSelected} readOnly />
-                              </td>
-                              <td>
-                                <span className="code font-mono font-bold">{c.batch}</span>
-                              </td>
-                              <td>
-                                <span className="font-bold">{c.grade}</span> • {c.certThickness} x {c.width} mm
-                              </td>
-                              <td className="font-mono font-bold">
-                                {Number(c.weightKg).toLocaleString()} kg
-                              </td>
-                              <td>
-                                <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono font-bold">
-                                  {c.location}
-                                </span>
-                              </td>
-                              <td className="font-mono text-slate-400">{c.previousLocation || "-"}</td>
-                            </tr>
-                          );
-                        })}
-                        {activeStockCoils.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="text-center py-8 text-slate-400">
-                              {isThai ? "ไม่มีรายการเหล็กม้วนสำหรับย้าย Layout" : "No coils available to relocate."}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {activeStockCoils.length > 0 && (
-                    <div className="px-3.5 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33] rounded-b-[6px]">
-                      <span>
-                        {isThai
-                          ? `แสดง ${startNum.toLocaleString()}–${endNum.toLocaleString()} จากทั้งหมด ${activeStockCoils.length.toLocaleString()} รายการ (หน้า ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20 รายการ/หน้า)`
-                          : `Showing ${startNum.toLocaleString()}–${endNum.toLocaleString()} of ${activeStockCoils.length.toLocaleString()} items (Page ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20/page)`}
-                      </span>
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={safeRelocatePage <= 1}
-                          onClick={() => setRelocatePage(1)}
-                          title={isThai ? "หน้าแรก" : "First page"}
-                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
-                        >
-                          <ChevronsLeft size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={safeRelocatePage <= 1}
-                          onClick={() => setRelocatePage((p) => Math.max(1, p - 1))}
-                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
-                        >
-                          <ChevronLeft size={13} />
-                          <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
-                        </button>
-
-                        {pageNumbers.map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => setRelocatePage(p)}
-                            className={`h-[26px] min-w-[26px] px-2 rounded-[4px] font-mono font-bold cursor-pointer ${
-                              p === safeRelocatePage
-                                ? "bg-purple-600 text-white"
-                                : "border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646]"
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        ))}
-
-                        <button
-                          type="button"
-                          disabled={safeRelocatePage >= totalRelocatePages}
+            {/* Selectable Stock Coils for Relocation (20 items/page, Flush Compact SAP Fiori Table) */}
+            <div className="border-t border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
+                      <th className="w-9 text-center !px-2 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        {isThai ? "เลือก" : "Sel"}
+                      </th>
+                      <th className="!px-2.5 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        Batch / Barcode
+                      </th>
+                      <th className="!px-2.5 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        {isThai ? "เกรด & ขนาด" : "Spec"}
+                      </th>
+                      <th className="!px-2.5 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        {isThai ? "น้ำหนัก (kg)" : "Weight"}
+                      </th>
+                      <th className="!px-2.5 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        {isThai ? "Layout ปัจจุบัน" : "Current Layout"}
+                      </th>
+                      <th className="!px-2.5 !py-1.5 !text-[10.5px] font-bold whitespace-nowrap">
+                        {isThai ? "Layout เดิม" : "Previous Layout"}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                    {pagedRelocateCoils.map((c) => {
+                      const isSelected = selectedRelocateSet.has(c.batch);
+                      return (
+                        <tr
+                          key={c.id}
                           onClick={() =>
-                            setRelocatePage((p) => Math.min(totalRelocatePages, p + 1))
+                            setSelectedRelocateBatches((prev) =>
+                              isSelected ? prev.filter((b) => b !== c.batch) : [...prev, c.batch]
+                            )
                           }
-                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                          className={`cursor-pointer transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544] ${
+                            isSelected ? "bg-purple-50/70 dark:bg-purple-950/25" : ""
+                          }`}
                         >
-                          <span>{isThai ? "ถัดไป" : "Next"}</span>
-                          <ChevronRight size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={safeRelocatePage >= totalRelocatePages}
-                          onClick={() => setRelocatePage(totalRelocatePages)}
-                          title={isThai ? "หน้าสุดท้าย" : "Last page"}
-                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                          <td className="text-center !px-2 !py-1.5">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              readOnly
+                              className="h-3.5 w-3.5 accent-purple-600 cursor-pointer"
+                            />
+                          </td>
+                          <td className="!px-2.5 !py-1.5 !text-[11px] whitespace-nowrap">
+                            <span className="code font-mono font-bold text-[#1d2d3e] dark:text-slate-100">
+                              {c.batch}
+                            </span>
+                          </td>
+                          <td className="!px-2.5 !py-1.5 !text-[11px] whitespace-nowrap text-[#32363a] dark:text-slate-200">
+                            <span className="font-bold">{c.grade}</span> • {c.certThickness} x {c.width} mm
+                          </td>
+                          <td className="!px-2.5 !py-1.5 !text-[11px] font-mono font-bold tabular-nums whitespace-nowrap text-[#1d2d3e] dark:text-slate-100">
+                            {Number(c.weightKg).toLocaleString()} kg
+                          </td>
+                          <td className="!px-2.5 !py-1.5 !text-[11px] whitespace-nowrap">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] border border-[#b9d9eb] bg-[#edf7fb] text-[#075985] dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300 font-mono text-[10.5px] font-bold leading-none">
+                              {c.location}
+                            </span>
+                          </td>
+                          <td className="!px-2.5 !py-1.5 !text-[11px] font-mono text-slate-400 whitespace-nowrap">
+                            {c.previousLocation || "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {activeStockCoils.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="text-center !py-6 !text-[11.5px] text-[#6a6d70] dark:text-slate-400"
                         >
-                          <ChevronsRight size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+                          {isThai ? "ไม่มีรายการเหล็กม้วนสำหรับย้าย Layout" : "No coils available to relocate."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {activeStockCoils.length > 0 && (
+                <div className="px-3 py-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#6a6d70] dark:text-slate-400 bg-[#f7f9fb] dark:bg-[#0d1b33]">
+                  <span className="tabular-nums">
+                    {isThai
+                      ? `แสดง ${startNum.toLocaleString()}–${endNum.toLocaleString()} จากทั้งหมด ${activeStockCoils.length.toLocaleString()} รายการ (หน้า ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20 รายการ/หน้า)`
+                      : `Showing ${startNum.toLocaleString()}–${endNum.toLocaleString()} of ${activeStockCoils.length.toLocaleString()} (Page ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20/page)`}
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={safeRelocatePage <= 1}
+                      onClick={() => setRelocatePage(1)}
+                      title={isThai ? "หน้าแรก" : "First page"}
+                      className="h-[24px] px-1.5 rounded-[4px] !text-[10.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                    >
+                      <ChevronsLeft size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeRelocatePage <= 1}
+                      onClick={() => setRelocatePage((p) => Math.max(1, p - 1))}
+                      className="h-[24px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <ChevronLeft size={12} />
+                      <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                    </button>
+
+                    {pageNumbers.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setRelocatePage(p)}
+                        className={`h-[24px] min-w-[24px] px-1.5 rounded-[4px] font-mono !text-[10.5px] font-bold leading-none tabular-nums cursor-pointer ${
+                          p === safeRelocatePage
+                            ? "bg-[#087eaf] text-white"
+                            : "border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      disabled={safeRelocatePage >= totalRelocatePages}
+                      onClick={() =>
+                        setRelocatePage((p) => Math.min(totalRelocatePages, p + 1))
+                      }
+                      className="h-[24px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <span>{isThai ? "ถัดไป" : "Next"}</span>
+                      <ChevronRight size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeRelocatePage >= totalRelocatePages}
+                      onClick={() => setRelocatePage(totalRelocatePages)}
+                      title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                      className="h-[24px] px-1.5 rounded-[4px] !text-[10.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                    >
+                      <ChevronsRight size={12} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* =====================================================================
           TAB 5: สต๊อก (COIL STOCK BALANCE & INVENTORY OVERVIEW)
@@ -12798,23 +13072,631 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           );
         })()}
 
+      {/* Guided Relocate Destination Picker Modal with Interactive 2D Row Layout (Compact SAP Fiori Density) */}
+      {isRelocatePickerOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-3 overflow-y-auto">
+          <div className="w-full max-w-[680px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.25rem)] flex flex-col">
+            {/* Compact Fiori Modal Header */}
+            <div className="px-3 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-between gap-2 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#1d2d3e] dark:text-white leading-tight">
+                  <Building2 size={14} className="text-purple-500 shrink-0" />
+                  <span className="truncate">
+                    {isThai
+                      ? "เลือกตำแหน่งปลายทางสำหรับย้าย Layout"
+                      : "Select Target Layout Location"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#6a6d70] dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1 leading-tight">
+                  <span className={relocatePickerGroup ? "font-bold text-purple-600 dark:text-purple-300" : ""}>
+                    {isThai ? "1. อาคารปลายทาง" : "1. Building"}
+                  </span>
+                  <span>→</span>
+                  <span className={relocatePickerDoor ? "font-bold text-purple-600 dark:text-purple-300" : ""}>
+                    {isThai ? "2. ประตู" : "2. Door"}
+                  </span>
+                  <span>→</span>
+                  <span className={relocatePickerRow ? "font-bold text-purple-600 dark:text-purple-300" : ""}>
+                    {isThai ? "3. แถว" : "3. Row"}
+                  </span>
+                  <span>→</span>
+                  <span className={relocatePickerSeq ? "font-bold text-[#107e3e] dark:text-emerald-400" : ""}>
+                    {isThai ? "4. เลือกชั้น & ลำดับจากผัง 2D" : "4. Pick Level & Slot on 2D Layout"}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRelocatePickerOpen(false)}
+                className="w-[26px] h-[26px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-500 hover:text-slate-800 dark:hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                title={isThai ? "ปิด" : "Close"}
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            {/* Compact 3-Column SAP Fiori KPI Strip inside Modal */}
+            <div className="grid grid-cols-3 border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] shrink-0">
+              <div className="px-2.5 py-1.5 min-w-0">
+                <div className="truncate text-[10px] font-semibold text-[#556b82] dark:text-slate-400">
+                  {isThai ? "ม้วนที่กำลังย้าย" : "Moving Coils"}
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
+                  <span className="font-mono text-[12px] font-bold tabular-nums text-purple-600 dark:text-purple-400 shrink-0">
+                    {selectedRelocateBatches.length} {isThai ? "ม้วน" : "coils"}
+                  </span>
+                  {selectedRelocateBatches.length > 0 && (
+                    <span className="truncate font-mono text-[10px] text-[#6a6d70] dark:text-slate-400">
+                      ({selectedRelocateBatches.join(", ")})
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="px-2.5 py-1.5 min-w-0">
+                <div className="truncate text-[10px] font-semibold text-[#556b82] dark:text-slate-400">
+                  {isThai ? "ตำแหน่งที่กำลังเลือก" : "Current Selection"}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[12px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                  {relocatePickerDoor
+                    ? `${relocatePickerDoor}${relocatePickerRow ? ` · R${relocatePickerRow}` : ""}${relocatePickerLevel ? ` · L${relocatePickerLevel}` : ""}`
+                    : relocatePickerGroup || (isThai ? "ยังไม่เลือก" : "None")}
+                </div>
+              </div>
+              <div className="px-2.5 py-1.5 min-w-0">
+                <div className="truncate text-[10px] font-semibold text-[#556b82] dark:text-slate-400">
+                  {isThai ? "พิกัดปลายทาง" : "Target Code"}
+                </div>
+                <div
+                  className={`mt-0.5 truncate font-mono text-[12px] font-bold ${
+                    relocatePickerComposedLocation
+                      ? "text-[#107e3e] dark:text-emerald-400"
+                      : "text-slate-400 dark:text-slate-500"
+                  }`}
+                >
+                  {relocatePickerComposedLocation || (isThai ? "กดเลือกบนผัง 2D" : "Pick on 2D")}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <div className="p-2.5 sm:p-3 space-y-2.5 overflow-y-auto flex-1">
+              {/* STEP 1: อาคารปลายทาง */}
+              <div className="space-y-1">
+                <div className="text-[10.5px] font-bold text-[#32363a] dark:text-slate-100 flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <span>{isThai ? "เลือกอาคารปลายทาง" : "Step 1: Select Destination Building"}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1">
+                  {BUILDING_GROUPS.map((grp) => {
+                    const isSelected = relocatePickerGroup === grp.id;
+                    const count = relocateOccupancyCounts.byGroup[grp.id] || 0;
+                    return (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => {
+                          setRelocatePickerGroup(grp.id);
+                          setRelocatePickerDoor(grp.doors.length === 1 ? grp.doors[0] : "");
+                          setRelocatePickerRow(null);
+                          setRelocatePickerLevel(null);
+                          setRelocatePickerSeq(null);
+                        }}
+                        className={`px-2 py-1.5 rounded-[4px] border text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-purple-600 text-white border-purple-500 shadow-xs"
+                            : "bg-[#f8fafc] dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-purple-400"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="!text-[10.5px] font-bold leading-tight truncate">
+                            {isThai ? grp.labelTh : grp.labelEn}
+                          </span>
+                          <span
+                            className={`text-[9px] font-mono font-bold px-1 py-0.5 rounded-[3px] leading-none shrink-0 ${
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-slate-200/80 dark:bg-[#152646] text-slate-600 dark:text-slate-300"
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </div>
+                        <div
+                          className={`text-[9.5px] leading-tight mt-0.5 truncate ${
+                            isSelected ? "text-purple-100" : "text-[#6a6d70] dark:text-slate-400"
+                          }`}
+                        >
+                          {isThai ? `ประตู ${grp.doors.join(", ")}` : `Door ${grp.doors.join(", ")}`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* STEP 2: ประตู */}
+              {(() => {
+                const selectedGroupCfg = getBuildingGroupById(relocatePickerGroup);
+                if (!selectedGroupCfg) return null;
+                return (
+                  <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] space-y-1">
+                    <div className="text-[10.5px] font-bold text-[#32363a] dark:text-slate-100 flex items-center gap-1.5">
+                      <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <span>
+                        {isThai
+                          ? `เลือกประตู (${selectedGroupCfg.labelTh})`
+                          : `Step 2: Select Door (${selectedGroupCfg.labelEn})`}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {selectedGroupCfg.doors.map((doorCode) => {
+                        const isSelected = relocatePickerDoor === doorCode;
+                        const count = relocateOccupancyCounts.byDoor[doorCode] || 0;
+                        return (
+                          <button
+                            key={doorCode}
+                            type="button"
+                            onClick={() => {
+                              setRelocatePickerDoor(doorCode);
+                              setRelocatePickerRow(null);
+                              setRelocatePickerLevel(null);
+                              setRelocatePickerSeq(null);
+                            }}
+                            className={`h-[28px] px-2.5 rounded-[4px] border !text-[11px] font-semibold leading-none inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              isSelected
+                                ? "bg-purple-600 text-white border-purple-500 shadow-xs"
+                                : "bg-[#f8fafc] dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-purple-400"
+                            }`}
+                          >
+                            <MapPin size={11} className="shrink-0" />
+                            <span>{isThai ? `ประตู ${doorCode}` : `Door ${doorCode}`}</span>
+                            <span
+                              className={`text-[9.5px] font-mono px-1 py-0.5 rounded-[3px] leading-none ${
+                                isSelected
+                                  ? "bg-white/20 text-white"
+                                  : "bg-slate-200/80 dark:bg-[#152646] text-slate-600 dark:text-slate-300"
+                              }`}
+                            >
+                              {count} {isThai ? "ม้วน" : "coils"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* STEP 3: แถว */}
+              {relocatePickerGroup && relocatePickerDoor && (
+                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] space-y-1">
+                  <div className="text-[10.5px] font-bold text-[#32363a] dark:text-slate-100 flex items-center gap-1.5">
+                    <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                      3
+                    </span>
+                    <span>
+                      {isThai
+                        ? `เลือกแถว (ประตู ${relocatePickerDoor}) เพื่อแสดงผัง 2D`
+                        : `Step 3: Select Row (Door ${relocatePickerDoor}) to View 2D Layout`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-1">
+                    {getRowsForBuildingGroup(relocatePickerGroup).map((rowNum) => {
+                      const isSelected = relocatePickerRow === rowNum;
+                      const count =
+                        relocateOccupancyCounts.byDoorRow[`${relocatePickerDoor}::${rowNum}`] || 0;
+                      const maxRowCap = getMaxCoilsPerRow(warehouseBaseSlotsPerRow);
+                      const isFull = count >= maxRowCap;
+                      return (
+                        <button
+                          key={rowNum}
+                          type="button"
+                          onClick={() => {
+                            setRelocatePickerRow(rowNum);
+                            setRelocatePickerLevel(null);
+                            setRelocatePickerSeq(null);
+                          }}
+                          className={`h-[32px] px-1.5 rounded-[4px] border flex flex-col items-center justify-center leading-none gap-0.5 cursor-pointer transition-colors ${
+                            isSelected
+                              ? "bg-purple-600 text-white border-purple-500 shadow-xs"
+                              : isFull
+                              ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-300 border-red-200 dark:border-red-800/60"
+                              : "bg-[#f8fafc] dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-purple-400"
+                          }`}
+                        >
+                          <span className="!text-[10.5px] font-bold">
+                            {isThai ? `แถว ${rowNum}` : `Row ${rowNum}`}
+                          </span>
+                          <span
+                            className={`text-[9px] font-mono tabular-nums ${
+                              isSelected
+                                ? "text-purple-100"
+                                : isFull
+                                ? "text-red-500"
+                                : count > 0
+                                ? "text-[#087eaf] dark:text-sky-400"
+                                : "text-slate-400"
+                            }`}
+                          >
+                            {count > 0 ? `${count}/${maxRowCap}` : isThai ? "ว่าง" : "Empty"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 4: INTERACTIVE 2D ROW PYRAMID LAYOUT (เลือกชั้น & ลำดับจากผัง 2D ได้เลย) */}
+              {relocatePickerRowInfo && (
+                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-bold text-[#32363a] dark:text-slate-100 flex items-center gap-1.5">
+                      <span className="w-3.5 h-3.5 rounded-full bg-[#107e3e] text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                        4
+                      </span>
+                      <span>
+                        {isThai
+                          ? `ผัง 2D ประตู ${relocatePickerDoor} แถว ${relocatePickerRow} — กดเลือกตำแหน่งว่างได้ทันที`
+                          : `2D Layout: Door ${relocatePickerDoor} Row ${relocatePickerRow} — Tap Open Slot`}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        relocatePickerRowInfo.totalAvailableSlots > 0
+                          ? "text-[#107e3e] dark:text-emerald-400"
+                          : "text-[#bb0000] dark:text-red-400"
+                      }`}
+                    >
+                      {relocatePickerRowInfo.totalAvailableSlots > 0
+                        ? isThai
+                          ? `วางได้ ${relocatePickerRowInfo.totalAvailableSlots} ช่อง (${relocatePickerRowInfo.availableLevels.map((l) => `ชั้น ${l}`).join(", ")})`
+                          : `${relocatePickerRowInfo.totalAvailableSlots} open (${relocatePickerRowInfo.availableLevels.map((l) => `L${l}`).join(", ")})`
+                        : isThai
+                        ? "แถวนี้เต็มแล้ว"
+                        : "Row Full"}
+                    </span>
+                  </div>
+
+                  {/* Quick Level Availability Summary Strip (click to quick-pick first open slot on level) */}
+                  <div className="grid grid-cols-4 gap-1">
+                    {STACK_LEVELS.map((lv) => {
+                      const lvInfo = relocatePickerRowInfo.occupancy.levels[lv];
+                      const openSlots = relocatePickerRowInfo.levelSlots[lv].filter(
+                        (s) => s.state === "available"
+                      );
+                      const isDisabled = openSlots.length === 0;
+                      const isLevelSelected = relocatePickerLevel === lv && !isDisabled;
+                      const isRecommended =
+                        relocatePickerRowInfo.occupancy.recommendedLevel === lv && !isDisabled;
+                      return (
+                        <button
+                          key={`lv-pill-${lv}`}
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={() => {
+                            setRelocatePickerLevel(lv);
+                            setRelocatePickerSeq(openSlots[0]?.seq ?? null);
+                          }}
+                          className={`px-2 py-1 rounded-[4px] border text-left transition-colors ${
+                            isDisabled
+                              ? "bg-slate-100 dark:bg-[#091224] text-slate-400 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-65"
+                              : isLevelSelected
+                              ? "bg-[#107e3e] text-white border-[#107e3e] shadow-xs cursor-pointer"
+                              : "bg-[#f1f8f4] dark:bg-emerald-950/20 text-[#1d2d3e] dark:text-slate-200 border-[#a7d7bc] dark:border-emerald-800/70 hover:border-[#107e3e] cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="!text-[10px] font-bold leading-none">
+                              {isThai ? `ชั้น ${lv}` : `L${lv}`}
+                            </span>
+                            {isRecommended && (
+                              <span
+                                className={`text-[8px] font-bold px-1 py-0.5 rounded-[2px] leading-none ${
+                                  isLevelSelected
+                                    ? "bg-white/20 text-white"
+                                    : "bg-emerald-500/20 text-[#107e3e] dark:text-emerald-300"
+                                }`}
+                              >
+                                {isThai ? "แนะนำ" : "Rec"}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`text-[9px] font-mono leading-tight mt-0.5 tabular-nums truncate ${
+                              isLevelSelected
+                                ? "text-emerald-100"
+                                : isDisabled
+                                ? "text-slate-400"
+                                : "text-[#107e3e] dark:text-emerald-400"
+                            }`}
+                          >
+                            {isDisabled
+                              ? lvInfo.isFull
+                                ? isThai
+                                  ? `เต็ม (${lvInfo.occupiedCount}/${lvInfo.capacity})`
+                                  : `Full`
+                                : isThai
+                                ? "ไม่มีฐาน"
+                                : "Locked"
+                              : isThai
+                              ? `ว่าง ${openSlots.length}/${lvInfo.capacity}`
+                              : `${openSlots.length}/${lvInfo.capacity} open`}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Interactive 2D Cross-Section Pyramid Canvas */}
+                  <div className="rounded-[5px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#091529] p-2 space-y-2">
+                    {/* Compact 2D Legend */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9.5px] text-[#556b82] dark:text-slate-400 pb-1.5 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#e8f7ee] border border-[#107e3e] inline-block" />
+                          <span>{isThai ? "ว่าง (กดเลือกได้)" : "Available (Tap)"}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#107e3e] border border-[#0d6933] inline-block" />
+                          <span>{isThai ? "ตำแหน่งที่เลือก" : "Selected"}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-full bg-sky-200 dark:bg-sky-900 border border-sky-500 inline-block" />
+                          <span>{isThai ? "มีม้วนวางอยู่" : "Occupied"}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-full bg-slate-200/70 dark:bg-slate-800 border border-dashed border-slate-400 inline-block" />
+                          <span>{isThai ? "ยังไม่มีฐานรองรับ" : "No Base"}</span>
+                        </span>
+                      </div>
+                      <span className="font-mono text-[9.5px] text-[#087eaf] dark:text-[#38bdf8]">
+                        {isThai
+                          ? `รวมวางอยู่ ${relocatePickerRowInfo.totalOccupiedSlots}/${relocatePickerRowInfo.occupancy.totalRowCapacity} ม้วน`
+                          : `${relocatePickerRowInfo.totalOccupiedSlots}/${relocatePickerRowInfo.occupancy.totalRowCapacity} coils`}
+                      </span>
+                    </div>
+
+                    {/* 2D Pyramid Rows (Level 4 top -> Level 1 ground) */}
+                    <div className="overflow-x-auto pb-1">
+                      <div className="min-w-max mx-auto space-y-1">
+                        {PYRAMID_LEVELS_TOP_DOWN.map((lv) => {
+                          const slots = relocatePickerRowInfo.levelSlots[lv];
+                          const openCount = slots.filter((s) => s.state === "available").length;
+                          const isRecLevel =
+                            relocatePickerRowInfo.occupancy.recommendedLevel === lv && openCount > 0;
+                          return (
+                            <div key={`pyramid-lv-${lv}`} className="flex items-center gap-2">
+                              {/* Level Label */}
+                              <div className="w-[54px] shrink-0 text-right pr-1 leading-none">
+                                <div className="text-[10px] font-bold text-[#32363a] dark:text-slate-200 flex items-center justify-end gap-0.5">
+                                  {isRecLevel && (
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full bg-[#107e3e] shrink-0"
+                                      title={isThai ? "ชั้นแนะนำ" : "Recommended"}
+                                    />
+                                  )}
+                                  <span>{isThai ? `ชั้น ${lv}` : `L${lv}`}</span>
+                                </div>
+                                <div
+                                  className={`text-[8.5px] font-mono mt-0.5 ${
+                                    openCount > 0
+                                      ? "text-[#107e3e] dark:text-emerald-400 font-bold"
+                                      : "text-slate-400"
+                                  }`}
+                                >
+                                  {openCount > 0
+                                    ? isThai
+                                      ? `ว่าง ${openCount}`
+                                      : `${openCount} open`
+                                    : relocatePickerRowInfo.occupancy.levels[lv].isFull
+                                    ? isThai
+                                      ? "เต็ม"
+                                      : "Full"
+                                    : isThai
+                                    ? "ล็อก"
+                                    : "Lock"}
+                                </div>
+                              </div>
+
+                              {/* Centered Pyramid Coil Circles */}
+                              <div className="flex-1 flex items-center justify-center gap-1">
+                                {slots.map((slot) => {
+                                  const isAvailable = slot.state === "available";
+                                  const isOccupied = slot.state === "occupied";
+                                  const isSelected =
+                                    isAvailable &&
+                                    relocatePickerLevel === lv &&
+                                    relocatePickerSeq === slot.seq;
+                                  const shortBatch = slot.occupiedBatch
+                                    ? slot.occupiedBatch.slice(-4)
+                                    : "";
+                                  const tooltipText = isSelected
+                                    ? isThai
+                                      ? `ตำแหน่งที่เลือก: ${slot.locationCode}`
+                                      : `Selected: ${slot.locationCode}`
+                                    : isAvailable
+                                    ? isThai
+                                      ? `คลิกเพื่อเลือก ${slot.locationCode} (ชั้น ${lv} ลำดับ ${slot.seq})`
+                                      : `Tap to select ${slot.locationCode}`
+                                    : isOccupied
+                                    ? isThai
+                                      ? `ไม่ว่าง (${slot.locationCode}) · Batch: ${slot.occupiedBatch || "-"}${slot.occupiedGrade ? ` · เกรด ${slot.occupiedGrade}` : ""}`
+                                      : `Occupied (${slot.locationCode}) · Batch: ${slot.occupiedBatch || "-"}`
+                                    : isThai
+                                    ? `ยังวางไม่ได้ (${slot.locationCode}) ต้องมีม้วนรองรับที่ชั้น ${lv - 1} ลำดับ ${slot.seq} และ ${slot.seq + 1}`
+                                    : `Needs base coils at L${lv - 1} #${slot.seq} & #${slot.seq + 1}`;
+
+                                  return (
+                                    <button
+                                      key={`slot-${lv}-${slot.seq}`}
+                                      type="button"
+                                      disabled={!isAvailable}
+                                      onClick={() => {
+                                        if (!isAvailable) return;
+                                        setRelocatePickerLevel(lv);
+                                        setRelocatePickerSeq(slot.seq);
+                                      }}
+                                      title={tooltipText}
+                                      className={`relative w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-full border-2 flex flex-col items-center justify-center leading-none transition-all shrink-0 ${
+                                        isSelected
+                                          ? "bg-[#107e3e] border-[#0a5a2c] text-white ring-2 ring-emerald-400/70 shadow-md scale-105 cursor-pointer z-10"
+                                          : isAvailable
+                                          ? "bg-[#e8f7ee] dark:bg-emerald-950/45 border-[#107e3e] dark:border-emerald-500 text-[#0d6933] dark:text-emerald-300 hover:bg-[#107e3e] hover:text-white hover:scale-105 cursor-pointer"
+                                          : isOccupied
+                                          ? "bg-sky-100/90 dark:bg-sky-950/60 border-sky-500/75 text-[#075985] dark:text-sky-300 cursor-not-allowed"
+                                          : "bg-slate-100/70 dark:bg-[#0d1b33]/70 border-dashed border-slate-300 dark:border-slate-700 text-slate-400/70 cursor-not-allowed opacity-55"
+                                      }`}
+                                    >
+                                      {/* Inner concentric coil eye ring */}
+                                      <span
+                                        aria-hidden="true"
+                                        className={`pointer-events-none absolute inset-[3px] rounded-full border ${
+                                          isSelected
+                                            ? "border-white/30"
+                                            : isAvailable
+                                            ? "border-emerald-500/25"
+                                            : isOccupied
+                                            ? "border-sky-500/30"
+                                            : "border-transparent"
+                                        }`}
+                                      />
+                                      {isSelected ? (
+                                        <>
+                                          <Check size={11} strokeWidth={3} className="shrink-0" />
+                                          <span className="font-mono !text-[9px] font-extrabold mt-0.5">
+                                            #{slot.seq}
+                                          </span>
+                                        </>
+                                      ) : isAvailable ? (
+                                        <>
+                                          <span className="font-mono !text-[10px] font-extrabold">
+                                            #{slot.seq}
+                                          </span>
+                                          <span className="!text-[8px] font-bold mt-0.5">
+                                            {isThai ? "ว่าง" : "OK"}
+                                          </span>
+                                        </>
+                                      ) : isOccupied ? (
+                                        <>
+                                          <span className="font-mono !text-[9px] font-bold">
+                                            #{slot.seq}
+                                          </span>
+                                          <span className="font-mono !text-[7.5px] opacity-85 truncate max-w-[30px] mt-0.5">
+                                            {shortBatch || (isThai ? "เต็ม" : "Used")}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Lock size={9} className="opacity-70 shrink-0" />
+                                          <span className="font-mono !text-[8.5px] mt-0.5">
+                                            #{slot.seq}
+                                          </span>
+                                        </>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {/* Warehouse Ground Base Line */}
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <div className="w-[54px] shrink-0 text-right pr-1 text-[8.5px] font-semibold text-slate-400">
+                            {isThai ? "พื้นคลัง" : "Floor"}
+                          </div>
+                          <div className="flex-1 h-[5px] rounded-full bg-slate-300/80 dark:bg-slate-700/80" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Compact Fiori Modal Footer */}
+            <div className="px-3 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-t border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="text-[10.5px] flex items-center gap-1.5">
+                <span className="text-[#6a6d70] dark:text-slate-400">
+                  {isThai ? "พิกัดที่เลือก:" : "Selected:"}
+                </span>
+                {relocatePickerComposedLocation ? (
+                  <span className="px-1.5 py-0.5 rounded-[3px] border border-[#a7d7bc] bg-[#f1f8f4] text-[#107e3e] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 font-mono text-[11px] font-bold leading-none">
+                    {relocatePickerComposedLocation}
+                  </span>
+                ) : (
+                  <span className="text-slate-400 font-semibold">
+                    {isThai ? "กดเลือกตำแหน่งว่างบนผัง 2D" : "Tap open slot on 2D layout"}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsRelocatePickerOpen(false)}
+                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer whitespace-nowrap"
+                >
+                  {isThai ? "ยกเลิก" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!relocatePickerComposedLocation}
+                  onClick={() => {
+                    if (!relocatePickerComposedLocation) return;
+                    setRelocateTargetLocation(relocatePickerComposedLocation);
+                    setIsRelocatePickerOpen(false);
+                  }}
+                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap"
+                >
+                  {isThai ? "ใช้พิกัดนี้" : "Use Location"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!relocatePickerComposedLocation || selectedRelocateBatches.length === 0}
+                  onClick={() => {
+                    if (!relocatePickerComposedLocation) return;
+                    setRelocateTargetLocation(relocatePickerComposedLocation);
+                    void handleConfirmRelocate(relocatePickerComposedLocation);
+                  }}
+                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#107e3e] hover:bg-[#0d6933] disabled:opacity-45 disabled:cursor-not-allowed text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <ArrowRightLeft size={12} className="shrink-0" />
+                  <span>
+                    {isThai ? "ยืนยันย้ายทันที" : "Confirm Now"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* General Camera Barcode Scanner Modal (Inbound / Relocate / Stock Search) */}
       {isCameraOpen && (
         <div
           className={`fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-center overflow-y-auto ${
-            activeMode === "inbound"
+            activeMode === "inbound" || activeMode === "relocate_layout"
               ? "items-start pt-3 sm:pt-5 px-3 sm:px-4 pb-6"
               : "items-center p-4"
           }`}
         >
           <div
             className={`w-full max-w-md ${
-              activeMode === "inbound" ? "max-h-[calc(100dvh-1.5rem)] flex flex-col" : ""
+              activeMode === "inbound" || activeMode === "relocate_layout"
+                ? "max-h-[calc(100dvh-1.5rem)] flex flex-col"
+                : ""
             }`}
           >
             <CameraBarcodeScanner
               isThai={isThai}
-              compactTopLayout={activeMode === "inbound"}
+              compactTopLayout={activeMode === "inbound" || activeMode === "relocate_layout"}
               onClose={() => setIsCameraOpen(false)}
               onScan={(decodedText) => {
                 setIsCameraOpen(false);
@@ -12824,6 +13706,26 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     .toUpperCase();
                   setInboundScanInput(rawInbound.slice(0, 10));
                   handleInboundSubmit(undefined, rawInbound);
+                  return;
+                }
+                if (activeMode === "relocate_layout" && relocateCameraTarget === "location") {
+                  let locCode = String(decodedText || "")
+                    .replace(/[\x00-\x1F\x7F\u200B-\u200D\uFEFF\r\n\t\s]+/g, "")
+                    .replace(/^\][A-Z0-9]{2,3}/i, "")
+                    .trim()
+                    .toUpperCase();
+                  if (locCode.startsWith("*") && locCode.endsWith("*") && locCode.length > 2) {
+                    locCode = locCode.slice(1, -1);
+                  }
+                  if (!locCode) return;
+                  setRelocateTargetLocation(locCode);
+                  playBeep("success");
+                  showToast(
+                    isThai
+                      ? `ตั้งค่า Layout ปลายทาง: ${locCode}`
+                      : `Target Layout set: ${locCode}`,
+                    "info"
+                  );
                   return;
                 }
                 const code = cleanBarcode(decodedText).toUpperCase();

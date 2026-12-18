@@ -443,7 +443,7 @@ function computePyramidPositionInRow(
  * - Level L (2..4) slot k requires BOTH Level (L-1) slot k and slot k+1 beneath it.
  * - Never renders any coil above Level 4 or floating without base support.
  */
-function resolveRowCoilPlacements(
+export function resolveRowCoilPlacements(
   rowCoils: CoilStockRecord[],
   baseSlotsPerRow: number
 ): Array<{ coil: CoilStockRecord; level: number; slotIndex: number }> {
