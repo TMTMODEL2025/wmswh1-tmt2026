@@ -582,7 +582,7 @@ export function validateBasketPlacement(
   if (!Number.isFinite(incomingWidthMm) || incomingWidthMm <= 0) {
     return {
       ok: false,
-      reasonTh: "กรุณาระบุหน้ากว้างม้วนสลิต (มม.) ที่มากกว่า 0",
+      reasonTh: "กรุณาระบุหน้ากว้างแถบสลิต (มม.) ที่มากกว่า 0",
       reasonEn: "Please enter a valid slit coil width (> 0 mm).",
       currentUsedWidthMm: 0,
       nextUsedWidthMm: 0,

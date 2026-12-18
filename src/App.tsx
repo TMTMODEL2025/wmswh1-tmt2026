@@ -1022,7 +1022,7 @@ function DashboardView({
                     <span className="overview-metric-label">{translations.rollUnitsLabel}</span>
                     <span className="overview-metric-val">
                       {slitTotalCount}
-                      <span style={{ fontSize: 11, fontWeight: 600, color: "#64748b", marginLeft: 4 }}>ม้วน/โรล</span>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: "#64748b", marginLeft: 4 }}>แถบ</span>
                     </span>
                   </div>
                 </div>
@@ -2767,11 +2767,11 @@ function WmsApp({
                                             color: "#10b981",
                                           },
                                           {
-                                            id: "inbound_plan" as CoilModeTab,
-                                            labelTh: "วาง Inbound",
-                                            labelEn: "Inbound Plan",
-                                            icon: CalendarDays,
-                                            color: "#f97316",
+                                            id: "outbound" as CoilModeTab,
+                                            labelTh: "- เตรียมเบิก",
+                                            labelEn: "- Staging",
+                                            icon: ArrowUpRight,
+                                            color: "#f59e0b",
                                           },
                                           {
                                             id: "operator_receive" as CoilModeTab,
@@ -2781,18 +2781,18 @@ function WmsApp({
                                             color: "#38bdf8",
                                           },
                                           {
-                                            id: "outbound" as CoilModeTab,
-                                            labelTh: "- เตรียมเบิก",
-                                            labelEn: "- Staging",
-                                            icon: ArrowUpRight,
-                                            color: "#f59e0b",
-                                          },
-                                          {
                                             id: "relocate_layout" as CoilModeTab,
                                             labelTh: "ย้าย Layout",
                                             labelEn: "Relocate Layout",
                                             icon: ArrowRightLeft,
                                             color: "#c084fc",
+                                          },
+                                          {
+                                            id: "warehouse_3d" as CoilModeTab,
+                                            labelTh: "ผังคลัง 3D",
+                                            labelEn: "3D Warehouse",
+                                            icon: Boxes,
+                                            color: "#818cf8",
                                           },
                                           {
                                             id: "stock_balance" as CoilModeTab,
@@ -2802,11 +2802,11 @@ function WmsApp({
                                             color: "#06b6d4",
                                           },
                                           {
-                                            id: "warehouse_3d" as CoilModeTab,
-                                            labelTh: "ผังคลัง 3D",
-                                            labelEn: "3D Warehouse",
-                                            icon: Boxes,
-                                            color: "#818cf8",
+                                            id: "inbound_plan" as CoilModeTab,
+                                            labelTh: "วาง Inbound",
+                                            labelEn: "Inbound Plan",
+                                            icon: CalendarDays,
+                                            color: "#f97316",
                                           },
                                         ].map((sub) => {
                                           const SubIcon = sub.icon;

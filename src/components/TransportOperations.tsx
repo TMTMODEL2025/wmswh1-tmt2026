@@ -3302,7 +3302,13 @@ export function TransportOperations({
                                 {/* 5. Quantity & Total Weight */}
                                 <td className="px-3.5 py-2.5 font-mono font-bold text-[#1d2d3e] tabular-nums whitespace-nowrap dark:text-white">
                                   <div>
-                                    {coilCount} {tr.unit || "ม้วน"} · {weightKg.toLocaleString()} กก.
+                                    {coilCount}{" "}
+                                    {isCoilRm
+                                      ? tr.unit || "ม้วน"
+                                      : tr.unit && tr.unit !== "ม้วน"
+                                      ? tr.unit
+                                      : "แถบ"}{" "}
+                                    · {weightKg.toLocaleString()} กก.
                                   </div>
                                   <div className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
                                     ({(weightKg / 1000).toFixed(2)} ตัน)
@@ -3766,7 +3772,15 @@ export function TransportOperations({
                 <div className="modal-label-text">รายละเอียดจำนวนและน้ำหนัก</div>
                 <div className="modal-val-text mt-1 font-bold tabular-nums">
                   {(selectedRecord.totalBundles ?? selectedRecord.quantity) || 0}{" "}
-                  {selectedRecord.unit || (isRmTransferRecord(selectedRecord) ? "ม้วน" : "มัด")} ·{" "}
+                  {isRmTransferRecord(selectedRecord)
+                    ? selectedRecord.rmProductType === "coil" ||
+                      selectedRecord.sourceCollection === "coil_staging"
+                      ? selectedRecord.unit || "ม้วน"
+                      : selectedRecord.unit && selectedRecord.unit !== "ม้วน"
+                      ? selectedRecord.unit
+                      : "แถบ"
+                    : selectedRecord.unit || "มัด"}{" "}
+                  ·{" "}
                   {getRecordWeightKg(selectedRecord).toLocaleString()} กก. ({selectedRecord.weightTon} ตัน)
                   {!isRmTransferRecord(selectedRecord) &&
                     typeof selectedRecord.fullBundles === "number" &&
@@ -3990,7 +4004,13 @@ export function TransportOperations({
                     </div>
                     <div className="mt-0.5 font-mono font-extrabold text-slate-900 tabular-nums dark:text-white">
                       {(rmConfirmTarget.totalBundles ?? rmConfirmTarget.quantity) || 0}{" "}
-                      {rmConfirmTarget.unit || "ม้วน"} ·{" "}
+                      {rmConfirmTarget.rmProductType === "coil" ||
+                      rmConfirmTarget.sourceCollection === "coil_staging"
+                        ? rmConfirmTarget.unit || "ม้วน"
+                        : rmConfirmTarget.unit && rmConfirmTarget.unit !== "ม้วน"
+                        ? rmConfirmTarget.unit
+                        : "แถบ"}{" "}
+                      ·{" "}
                       {getRecordWeightKg(rmConfirmTarget).toLocaleString()} กก. (
                       {(getRecordWeightKg(rmConfirmTarget) / 1000).toFixed(2)} ตัน)
                     </div>

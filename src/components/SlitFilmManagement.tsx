@@ -9504,10 +9504,10 @@ export function SlitFilmManagement({
                                   <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
                                     {existingCount === 0
                                       ? isThai
-                                        ? "สถานะ: ว่าง (0 ม้วน)"
+                                        ? "สถานะ: ว่าง (0 แถบ)"
                                         : "Status: Empty (0)"
                                       : isThai
-                                      ? `มีอยู่ ${existingCount} ม้วน · ${existingWidthMm.toLocaleString()}/2,000 มม.`
+                                      ? `มีอยู่ ${existingCount} แถบ · ${existingWidthMm.toLocaleString()}/2,000 มม.`
                                       : `${existingCount} coils · ${existingWidthMm.toLocaleString()}/2,000 mm`}
                                   </div>
                                   {isWidthOverflow && (
@@ -10664,14 +10664,14 @@ export function SlitFilmManagement({
                                     <div className="font-mono text-[10px] font-semibold text-[#4a5568] dark:text-slate-300 tabular-nums">
                                       {layerEval.existingCount === 0
                                         ? isThai
-                                          ? "ว่าง (0 ม้วน)"
+                                          ? "ว่าง (0 แถบ)"
                                           : "Empty (0 coils)"
                                         : layerEval.isUnlimitedWidth
                                         ? isThai
-                                          ? `มีอยู่ ${layerEval.existingCount} ม้วน · ${layerEval.existingUsedWidthMm.toLocaleString()} มม.`
+                                          ? `มีอยู่ ${layerEval.existingCount} แถบ · ${layerEval.existingUsedWidthMm.toLocaleString()} มม.`
                                           : `${layerEval.existingCount} coils · ${layerEval.existingUsedWidthMm.toLocaleString()} mm`
                                         : isThai
-                                        ? `${layerEval.existingCount} ม้วน · ${layerEval.existingUsedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} มม.`
+                                        ? `${layerEval.existingCount} แถบ · ${layerEval.existingUsedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} มม.`
                                         : `${layerEval.existingCount} coils · ${layerEval.existingUsedWidthMm.toLocaleString()}/${relocateDestinationEval.maxWidthMm.toLocaleString()} mm`}
                                     </div>
                                     {layerEval.isAlreadyFull ? (
@@ -12672,7 +12672,7 @@ export function SlitFilmManagement({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    {isThai ? "รายการเหล็กสลิตที่จะย้ายไปรอหน้าเครื่อง" : "Batches to Staging Rack"} ({emergencyScannedBatches.length} {isThai ? "ม้วน" : "coils"})
+                    {isThai ? "รายการเหล็กสลิตที่จะย้ายไปรอหน้าเครื่อง" : "Batches to Staging Rack"} ({emergencyScannedBatches.length} {isThai ? "แถบ" : "coils"})
                   </span>
                   {emergencyScannedBatches.length > 0 && (
                     <span className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">

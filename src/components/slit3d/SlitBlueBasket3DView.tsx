@@ -89,14 +89,14 @@ const REFERENCE_IMAGES = [
     titleTh: "มุมมอง 3 มิติ ตะกร้าฟ้าเดี่ยว (ชั้น 1)",
     titleEn: "Single Blue Basket (Layer 1)",
     captionTh:
-      "โครงสร้างเสา 4 มุมพร้อมหัวสลักซ้อนทรงกรวย ฐานรองตัว V และคานข้างเจาะรู บรรจุม้วนสลิตเรียงข้างกันรวมหน้ากว้างไม่เกิน 2,000 มม.",
+      "โครงสร้างเสา 4 มุมพร้อมหัวสลักซ้อนทรงกรวย ฐานรองตัว V และคานข้างเจาะรู บรรจุแถบสลิตเรียงข้างกันรวมหน้ากว้างไม่เกิน 2,000 มม.",
   },
   {
     src: "/assets/aistudio/Gemini_Generated_Image_4h5u004h5u004h5u__1__3099af18.jpg",
     titleTh: "แบบแปลน 4 มุมมอง (หน้า / ข้าง / บน / Isometric)",
     titleEn: "4-View Blueprint",
     captionTh:
-      "ม้วนเหล็กสลิตวางแนวนอนเรียงต่อกันเต็มระยะภายในตะกร้า 2.0 เมตร (2,000 มม.) พร้อมช่องเสียบงาโฟล์คลิฟท์ด้านล่าง",
+      "แถบเหล็กสลิตวางแนวนอนเรียงต่อกันเต็มระยะภายในตะกร้า 2.0 เมตร (2,000 มม.) พร้อมช่องเสียบงาโฟล์คลิฟท์ด้านล่าง",
   },
   {
     src: "/assets/aistudio/Gemini_Generated_Image_4h5u004h5u004h5u__2__20ae2ae4.jpg",
@@ -114,10 +114,10 @@ const REFERENCE_IMAGES = [
   },
   {
     src: "/assets/aistudio/Gemini_Generated_Image_kn9y1mkn9y1mkn9y_a42d0d5b.jpg",
-    titleTh: "อาคาร E10 · การวางม้วนเหล็กสลิตพิงหัวแคร่ (ชั้นเดียว)",
+    titleTh: "อาคาร E10 · การวางแถบเหล็กสลิตพิงหัวแคร่ (ชั้นเดียว)",
     titleEn: "Building E10 · Slit Coils Loaded on Steel Cradle",
     captionTh:
-      "วางม้วนเหล็กสลิตตั้งตรงบนหมอนไม้ยาว 2 เมตร พิงชิดหัวแคร่สามเหลี่ยม รวมหน้ากว้างไม่เกิน 2,000 มม. (ไม่ซ้อนชั้น)",
+      "วางแถบเหล็กสลิตตั้งตรงบนหมอนไม้ยาว 2 เมตร พิงชิดหัวแคร่สามเหลี่ยม รวมหน้ากว้างไม่เกิน 2,000 มม. (ไม่ซ้อนชั้น)",
   },
   {
     src: "/assets/aistudio/Gemini_Generated_Image_xggvi3xggvi3xggv_f7bf0223.jpg",
@@ -736,7 +736,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   : isCradleRackBuilding(parsedBasket.buildingId)
                   ? "แคร่เหล็ก"
                   : "ตะกร้า"
-              } ${slot.basketCode} (อาคาร ${parsedBasket.buildingId} · ${slot.totalCoils} ม้วน)`
+              } ${slot.basketCode} (อาคาร ${parsedBasket.buildingId} · ${slot.totalCoils} แถบ)`
             : `Found ${slot.basketCode} (${slot.totalCoils} coils)`,
         });
         window.setTimeout(() => {
@@ -1265,7 +1265,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
     if (hasStockInRow) {
       setRowManagerError(
         isThai
-          ? `ไม่สามารถลบแถว ${rowId} ได้ เนื่องจากยังมีม้วนเหล็กสลิตจัดเก็บอยู่ กรุณาย้ายหรือเบิกออกก่อน`
+          ? `ไม่สามารถลบแถว ${rowId} ได้ เนื่องจากยังมีแถบเหล็กสลิตจัดเก็บอยู่ กรุณาย้ายหรือเบิกออกก่อน`
           : `Cannot delete row ${rowId} while coils are stored in it.`
       );
       return;
@@ -1603,10 +1603,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
             <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
               <Package className="w-3 h-3 text-[#107e3e] dark:text-emerald-400 shrink-0" />
-              <span className="truncate">{isThai ? "ม้วนสลิต" : "Coils"}</span>
+              <span className="truncate">{isThai ? "แถบสลิต" : "Coils"}</span>
             </span>
             <span className="font-mono text-[12.5px] font-bold text-[#107e3e] dark:text-emerald-400 tabular-nums whitespace-nowrap shrink-0">
-              {currentLayout.stats.totalCoils.toLocaleString()} ม้วน
+              {currentLayout.stats.totalCoils.toLocaleString()} แถบ
             </span>
           </div>
 
@@ -1720,7 +1720,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     <strong className="font-mono text-amber-300 tabular-nums">
                       {currentLayout.overflowStats.totalCoils}
                     </strong>{" "}
-                    {isThai ? "ม้วน" : "coils"} ·{" "}
+                    {isThai ? "แถบ" : "coils"} ·{" "}
                     <strong className="font-mono text-amber-300 tabular-nums">
                       {currentLayout.overflowStats.totalWeightTons.toFixed(2)}
                     </strong>{" "}
@@ -1873,13 +1873,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       {hoverInfo.slot.isOverflow ? (
                         <>
                           {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} มม. (
-                          {hoverInfo.slot.layer1.coils.length} ม้วน · ไม่จำกัด)
+                          {hoverInfo.slot.layer1.coils.length} แถบ · ไม่จำกัด)
                         </>
                       ) : (
                         <>
                           {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
                           {MAX_BASKET_WIDTH_MM} มม. (
-                          {hoverInfo.slot.layer1.coils.length} ม้วน)
+                          {hoverInfo.slot.layer1.coils.length} แถบ)
                         </>
                       )}
                     </span>
@@ -1892,7 +1892,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     <span className="font-mono font-bold text-white tabular-nums">
                       {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
-                      {hoverInfo.slot.layer1.coils.length} ม้วน)
+                      {hoverInfo.slot.layer1.coils.length} แถบ)
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">
@@ -1900,7 +1900,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     <span className="font-mono font-bold text-sky-300 tabular-nums">
                       {hoverInfo.slot.layer2.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
-                      {hoverInfo.slot.layer2.coils.length} ม้วน)
+                      {hoverInfo.slot.layer2.coils.length} แถบ)
                     </span>
                   </div>
                 </div>
@@ -2359,7 +2359,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       <div className="space-y-1.5 pt-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-[11px] font-semibold text-[#4a5568] dark:text-slate-300">
-                            หน้ากว้างม้วนสลิต (มม.):
+                            หน้ากว้างแถบสลิต (มม.):
                           </label>
                           <div className="flex items-center gap-1">
                             <input
@@ -2664,7 +2664,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             </div>
                             <div className="text-[9px] opacity-80">
                               {slot.totalCoils > 0
-                                ? `${slot.totalCoils}ม้วน`
+                                ? `${slot.totalCoils}แถบ`
                                 : "ว่าง"}
                             </div>
                           </button>
@@ -2983,7 +2983,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   </div>
                   <div className="text-right">
                     <div className="font-mono text-[12.5px] font-bold text-[#107e3e] dark:text-emerald-400 tabular-nums">
-                      {selectedSlot.totalCoils} ม้วน
+                      {selectedSlot.totalCoils} แถบ
                     </div>
                     <div className="font-mono text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
                       {(selectedSlot.totalWeightKg / 1000).toFixed(2)} ตัน
@@ -3215,7 +3215,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                           )
                                         }
                                         className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-[#83919c] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-500/10 cursor-pointer transition-colors"
-                                        title="นำม้วนเหล็กนี้ออกจากตะกร้า"
+                                        title="นำแถบเหล็กนี้ออกจากตะกร้า"
                                       >
                                         <Trash2 className="w-3 h-3" />
                                       </button>
@@ -3350,7 +3350,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   <thead>
                     <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[10.5px] font-bold text-[#4a5568] dark:text-slate-300">
                       <th className="px-2.5 py-1.5">แถว / ช่วงรหัส</th>
-                      <th className="px-2.5 py-1.5 text-center">ใช้งาน / ม้วน</th>
+                      <th className="px-2.5 py-1.5 text-center">ใช้งาน / แถบ</th>
                       <th className="px-2.5 py-1.5 text-center">จำนวนช่อง</th>
                       <th className="px-2 py-1.5 text-right w-10">ลบ</th>
                     </tr>
@@ -3395,7 +3395,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             <strong className="text-[#1d2d3e] dark:text-white">
                               {rp.totalCoils}
                             </strong>{" "}
-                            ม้วน
+                            แถบ
                           </td>
                           <td className="px-2.5 py-1.5 align-middle text-center whitespace-nowrap">
                             <div className="inline-flex items-center gap-1 rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] p-0.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
@@ -3448,7 +3448,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed dark:border-rose-500/30 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 dark:text-rose-300 cursor-pointer transition-colors"
                               title={
                                 rp.totalCoils > 0
-                                  ? "ลบไม่ได้เพราะมีม้วนเหล็กวางอยู่ในแถวนี้"
+                                  ? "ลบไม่ได้เพราะมีแถบเหล็กวางอยู่ในแถวนี้"
                                   : `ลบแถว ${rp.rowId}`
                               }
                             >

@@ -2199,7 +2199,7 @@ async function runUpsertRmTransferFromPickListScan(
     palletId: `R${nextRoundNo}`,
     quantity: sourceBatches.length,
     totalBundles: sourceBatches.length,
-    unit: "ม้วน",
+    unit: input.rmProductType === "coil" ? "ม้วน" : "แถบ",
     totalWeightKg,
     weightTon: Number((totalWeightKg / 1000).toFixed(3)),
     startTime: timeHms,

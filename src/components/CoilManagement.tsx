@@ -120,6 +120,10 @@ import {
 } from "../services/coilDataService";
 import { CoilInboundPlanItem } from "../utils/coilInboundPlan";
 import {
+  resolveCoilStockDisplayStatus,
+  getCoilStockDisplayStatusLabel,
+} from "../utils/coilStockStatus";
+import {
   DEFAULT_COIL_MACHINES,
   addCoilMachineToList,
   removeCoilMachineFromList,
@@ -1891,6 +1895,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [inboundLevel, setInboundLevel] = useState<StackLevel | null>(null);
   const [inboundManualLocationOverride, setInboundManualLocationOverride] = useState<string | null>(null);
   const [inboundSearch, setInboundSearch] = useState<string>("");
+  const INBOUND_PAGE_SIZE = 20;
+  const [inboundPage, setInboundPage] = useState<number>(1);
   const [warehouseBaseSlotsPerRow, setWarehouseBaseSlotsPerRow] = useState<number>(() => {
     if (typeof window !== "undefined") {
       const saved = window.localStorage.getItem(WAREHOUSE_BASE_SLOTS_KEY);
@@ -2439,6 +2445,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [relocateTargetLocation, setRelocateTargetLocation] = useState<string>("CL2-A01");
   const [relocateScanInput, setRelocateScanInput] = useState<string>("");
   const [selectedRelocateBatches, setSelectedRelocateBatches] = useState<string[]>([]);
+  const RELOCATE_PAGE_SIZE = 20;
+  const [relocatePage, setRelocatePage] = useState<number>(1);
   const [newZoneCode, setNewZoneCode] = useState<string>("");
   const [newZoneName, setNewZoneName] = useState<string>("");
   const [newZoneCapTons, setNewZoneCapTons] = useState<string>("350");
@@ -2450,7 +2458,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [stockSearch, setStockSearch] = useState<string>("");
   const [stockBayFilter, setStockBayFilter] = useState<string>("ALL");
   const [stockGradeFilter, setStockGradeFilter] = useState<string>("ALL");
-  const [stockStatusFilter, setStockStatusFilter] = useState<"ACTIVE" | "available" | "staged" | "issued" | "ALL">("ACTIVE");
+  const [stockStatusFilter, setStockStatusFilter] = useState<
+    "ACTIVE" | "available" | "pending_inbound" | "waiting_sap" | "staged" | "issued" | "ALL"
+  >("ACTIVE");
   const STOCK_PAGE_SIZE = 25;
   const [stockPage, setStockPage] = useState<number>(1);
   const [coilSapMap, setCoilSapMap] = useState<Map<string, CoilSapMasterItem>>(() => new Map());
@@ -5778,7 +5788,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       if (stockStatusFilter === "ACTIVE") {
         if (c.status === "issued") return false;
       } else if (stockStatusFilter !== "ALL") {
-        if (c.status !== stockStatusFilter) return false;
+        if (resolveCoilStockDisplayStatus(c) !== stockStatusFilter) return false;
       }
       if (stockBayFilter !== "ALL" && c.location.toUpperCase() !== stockBayFilter.toUpperCase()) {
         return false;
@@ -5816,12 +5826,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       "ประเภทการใช้งาน": c.usageType || "",
       "สถานที่จัดเก็บ (Layout อาคาร/แถว)": c.location,
       "Layout เดิม": c.previousLocation || "-",
-      "สถานะ (Status)":
-        c.status === "available"
-          ? "พร้อมใช้ (Available)"
-          : c.status === "staged"
-          ? `เตรียมเบิก (${c.stagedMachineId || "STAGED"})`
-          : "จ่ายออกแล้ว (Issued)",
+      "สถานะ (Status)": getCoilStockDisplayStatusLabel(c, true),
       "วันเวลาสแกนล่าสุด": c.scanTimestamp,
     }));
 
@@ -6119,12 +6124,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       activeColor: "bg-emerald-600 text-white border-emerald-500 shadow-sm",
     },
     {
-      id: "inbound_plan",
-      labelTh: "วาง Inbound",
-      labelEn: "Inbound Plan",
-      icon: Calendar,
-      badgeCount: inboundPlanItems.length || undefined,
-      activeColor: "bg-orange-600 text-white border-orange-500 shadow-sm",
+      id: "outbound",
+      labelTh: "- เตรียมเบิก",
+      labelEn: "- Staging",
+      icon: ArrowUpRight,
+      badgeCount: stagingOrders.filter((o) => o.status !== "completed").length,
+      activeColor: "bg-amber-600 text-white border-amber-500 shadow-sm",
     },
     {
       id: "operator_receive",
@@ -6135,20 +6140,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       activeColor: "bg-blue-600 text-white border-blue-500 shadow-sm",
     },
     {
-      id: "outbound",
-      labelTh: "- เตรียมเบิก",
-      labelEn: "- Staging",
-      icon: ArrowUpRight,
-      badgeCount: stagingOrders.filter((o) => o.status !== "completed").length,
-      activeColor: "bg-amber-600 text-white border-amber-500 shadow-sm",
-    },
-    {
       id: "relocate_layout",
       labelTh: "ย้าย Layout",
       labelEn: "Relocate",
       icon: ArrowRightLeft,
       badgeCount: selectedRelocateBatches.length || undefined,
       activeColor: "bg-purple-600 text-white border-purple-500 shadow-sm",
+    },
+    {
+      id: "warehouse_3d",
+      labelTh: "ผังคลัง 3D",
+      labelEn: "3D Warehouse",
+      icon: Box,
+      activeColor: "bg-indigo-600 text-white border-indigo-500 shadow-sm",
     },
     {
       id: "stock_balance",
@@ -6159,11 +6163,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       activeColor: "bg-cyan-600 text-white border-cyan-500 shadow-sm",
     },
     {
-      id: "warehouse_3d",
-      labelTh: "ผังคลัง 3D",
-      labelEn: "3D Warehouse",
-      icon: Box,
-      activeColor: "bg-indigo-600 text-white border-indigo-500 shadow-sm",
+      id: "inbound_plan",
+      labelTh: "วาง Inbound",
+      labelEn: "Inbound Plan",
+      icon: Calendar,
+      badgeCount: inboundPlanItems.length || undefined,
+      activeColor: "bg-orange-600 text-white border-orange-500 shadow-sm",
     },
   ];
 
@@ -7456,7 +7461,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             </div>
           </div>
 
-          {/* Recent Inbound Coils Table (4 Columns: วัน-เวลารับเข้า, Batch, Location, สถานะ — Available & Scanned only) */}
+          {/* Recent Inbound Coils Table (4 Columns: วัน-เวลารับเข้า, Batch, Location, สถานะ — Available & Scanned only, 20 items/page) */}
           {(() => {
             const availableInboundCoils = coilStock.filter((c) => {
               if (c.status !== "available") return false;
@@ -7465,6 +7470,30 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               const q = inboundSearch.toLowerCase();
               return `${c.batch} ${c.location}`.toLowerCase().includes(q);
             });
+            const totalInboundPages = Math.max(
+              1,
+              Math.ceil(availableInboundCoils.length / INBOUND_PAGE_SIZE)
+            );
+            const safeInboundPage = Math.min(Math.max(1, inboundPage), totalInboundPages);
+            const startIdx = (safeInboundPage - 1) * INBOUND_PAGE_SIZE;
+            const pagedInboundCoils = availableInboundCoils.slice(
+              startIdx,
+              startIdx + INBOUND_PAGE_SIZE
+            );
+            const startNum = availableInboundCoils.length === 0 ? 0 : startIdx + 1;
+            const endNum = Math.min(
+              safeInboundPage * INBOUND_PAGE_SIZE,
+              availableInboundCoils.length
+            );
+            const maxPageButtons = 5;
+            let pageStart = Math.max(1, safeInboundPage - Math.floor(maxPageButtons / 2));
+            const pageEnd = Math.min(totalInboundPages, pageStart + maxPageButtons - 1);
+            pageStart = Math.max(1, pageEnd - maxPageButtons + 1);
+            const pageNumbers: number[] = [];
+            for (let p = pageStart; p <= pageEnd; p++) {
+              pageNumbers.push(p);
+            }
+
             return (
               <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                 <div className="px-3.5 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
@@ -7472,8 +7501,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     <Layers size={14} className="text-emerald-500" />
                     <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                       {isThai
-                        ? `รายการรับเข้าล่าสุด (${availableInboundCoils.length} รายการ)`
-                        : `Recent Inbound Coils (${availableInboundCoils.length})`}
+                        ? `รายการรับเข้าล่าสุด (${availableInboundCoils.length.toLocaleString()} รายการ)`
+                        : `Recent Inbound Coils (${availableInboundCoils.length.toLocaleString()})`}
                     </span>
                   </div>
                   <div className="relative w-full sm:w-64">
@@ -7481,7 +7510,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     <input
                       type="text"
                       value={inboundSearch}
-                      onChange={(e) => setInboundSearch(e.target.value)}
+                      onChange={(e) => {
+                        setInboundSearch(e.target.value);
+                        setInboundPage(1);
+                      }}
                       placeholder={isThai ? "ค้นหา Batch หรือ Location..." : "Search Batch or Location..."}
                       className="field w-full !h-[30px] !min-h-[30px] !pl-8 !pr-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                     />
@@ -7499,7 +7531,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {availableInboundCoils.slice(0, 50).map((c) => (
+                      {pagedInboundCoils.map((c) => (
                         <tr key={c.id}>
                           <td className="font-mono text-[11px]">{c.scanTimestamp}</td>
                           <td>
@@ -7529,6 +7561,73 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </tbody>
                   </table>
                 </div>
+
+                {availableInboundCoils.length > 0 && (
+                  <div className="px-3.5 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33]">
+                    <span>
+                      {isThai
+                        ? `แสดง ${startNum.toLocaleString()}–${endNum.toLocaleString()} จากทั้งหมด ${availableInboundCoils.length.toLocaleString()} รายการ (หน้า ${safeInboundPage.toLocaleString()} / ${totalInboundPages.toLocaleString()} • 20 รายการ/หน้า)`
+                        : `Showing ${startNum.toLocaleString()}–${endNum.toLocaleString()} of ${availableInboundCoils.length.toLocaleString()} items (Page ${safeInboundPage.toLocaleString()} / ${totalInboundPages.toLocaleString()} • 20/page)`}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={safeInboundPage <= 1}
+                        onClick={() => setInboundPage(1)}
+                        title={isThai ? "หน้าแรก" : "First page"}
+                        className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                      >
+                        <ChevronsLeft size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeInboundPage <= 1}
+                        onClick={() => setInboundPage((p) => Math.max(1, p - 1))}
+                        className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <ChevronLeft size={13} />
+                        <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                      </button>
+
+                      {pageNumbers.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setInboundPage(p)}
+                          className={`h-[26px] min-w-[26px] px-2 rounded-[4px] font-mono font-bold cursor-pointer ${
+                            p === safeInboundPage
+                              ? "bg-emerald-600 text-white"
+                              : "border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+
+                      <button
+                        type="button"
+                        disabled={safeInboundPage >= totalInboundPages}
+                        onClick={() =>
+                          setInboundPage((p) => Math.min(totalInboundPages, p + 1))
+                        }
+                        className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <span>{isThai ? "ถัดไป" : "Next"}</span>
+                        <ChevronRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeInboundPage >= totalInboundPages}
+                        onClick={() => setInboundPage(totalInboundPages)}
+                        title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                        className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                      >
+                        <ChevronsRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })()}
@@ -10066,55 +10165,159 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
             </form>
 
-            {/* Selectable Stock Coils for Relocation */}
-            <div className="overflow-x-auto pt-2">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr>
-                    <th className="w-10 text-center">เลือก</th>
-                    <th>Batch / Barcode</th>
-                    <th>{isThai ? "เกรด & ขนาด" : "Spec"}</th>
-                    <th>{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
-                    <th>{isThai ? "Layout ปัจจุบัน" : "Current Layout"}</th>
-                    <th>{isThai ? "Layout เดิม" : "Previous Layout"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeStockCoils.slice(0, 30).map((c) => {
-                    const isSelected = selectedRelocateBatches.includes(c.batch);
-                    return (
-                      <tr
-                        key={c.id}
-                        onClick={() =>
-                          setSelectedRelocateBatches((prev) =>
-                            isSelected ? prev.filter((b) => b !== c.batch) : [...prev, c.batch]
-                          )
-                        }
-                      >
-                        <td className="text-center">
-                          <input type="checkbox" checked={isSelected} readOnly />
-                        </td>
-                        <td>
-                          <span className="code font-mono font-bold">{c.batch}</span>
-                        </td>
-                        <td>
-                          <span className="font-bold">{c.grade}</span> • {c.certThickness} x {c.width} mm
-                        </td>
-                        <td className="font-mono font-bold">
-                          {Number(c.weightKg).toLocaleString()} kg
-                        </td>
-                        <td>
-                          <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono font-bold">
-                            {c.location}
-                          </span>
-                        </td>
-                        <td className="font-mono text-slate-400">{c.previousLocation || "-"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            {/* Selectable Stock Coils for Relocation (20 items/page) */}
+            {(() => {
+              const totalRelocatePages = Math.max(
+                1,
+                Math.ceil(activeStockCoils.length / RELOCATE_PAGE_SIZE)
+              );
+              const safeRelocatePage = Math.min(Math.max(1, relocatePage), totalRelocatePages);
+              const startIdx = (safeRelocatePage - 1) * RELOCATE_PAGE_SIZE;
+              const pagedRelocateCoils = activeStockCoils.slice(
+                startIdx,
+                startIdx + RELOCATE_PAGE_SIZE
+              );
+              const startNum = activeStockCoils.length === 0 ? 0 : startIdx + 1;
+              const endNum = Math.min(
+                safeRelocatePage * RELOCATE_PAGE_SIZE,
+                activeStockCoils.length
+              );
+              const maxPageButtons = 5;
+              let pageStart = Math.max(1, safeRelocatePage - Math.floor(maxPageButtons / 2));
+              const pageEnd = Math.min(totalRelocatePages, pageStart + maxPageButtons - 1);
+              pageStart = Math.max(1, pageEnd - maxPageButtons + 1);
+              const pageNumbers: number[] = [];
+              for (let p = pageStart; p <= pageEnd; p++) {
+                pageNumbers.push(p);
+              }
+
+              return (
+                <>
+                  <div className="overflow-x-auto pt-2">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr>
+                          <th className="w-10 text-center">เลือก</th>
+                          <th>Batch / Barcode</th>
+                          <th>{isThai ? "เกรด & ขนาด" : "Spec"}</th>
+                          <th>{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
+                          <th>{isThai ? "Layout ปัจจุบัน" : "Current Layout"}</th>
+                          <th>{isThai ? "Layout เดิม" : "Previous Layout"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedRelocateCoils.map((c) => {
+                          const isSelected = selectedRelocateBatches.includes(c.batch);
+                          return (
+                            <tr
+                              key={c.id}
+                              onClick={() =>
+                                setSelectedRelocateBatches((prev) =>
+                                  isSelected ? prev.filter((b) => b !== c.batch) : [...prev, c.batch]
+                                )
+                              }
+                            >
+                              <td className="text-center">
+                                <input type="checkbox" checked={isSelected} readOnly />
+                              </td>
+                              <td>
+                                <span className="code font-mono font-bold">{c.batch}</span>
+                              </td>
+                              <td>
+                                <span className="font-bold">{c.grade}</span> • {c.certThickness} x {c.width} mm
+                              </td>
+                              <td className="font-mono font-bold">
+                                {Number(c.weightKg).toLocaleString()} kg
+                              </td>
+                              <td>
+                                <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono font-bold">
+                                  {c.location}
+                                </span>
+                              </td>
+                              <td className="font-mono text-slate-400">{c.previousLocation || "-"}</td>
+                            </tr>
+                          );
+                        })}
+                        {activeStockCoils.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="text-center py-8 text-slate-400">
+                              {isThai ? "ไม่มีรายการเหล็กม้วนสำหรับย้าย Layout" : "No coils available to relocate."}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {activeStockCoils.length > 0 && (
+                    <div className="px-3.5 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33] rounded-b-[6px]">
+                      <span>
+                        {isThai
+                          ? `แสดง ${startNum.toLocaleString()}–${endNum.toLocaleString()} จากทั้งหมด ${activeStockCoils.length.toLocaleString()} รายการ (หน้า ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20 รายการ/หน้า)`
+                          : `Showing ${startNum.toLocaleString()}–${endNum.toLocaleString()} of ${activeStockCoils.length.toLocaleString()} items (Page ${safeRelocatePage.toLocaleString()} / ${totalRelocatePages.toLocaleString()} • 20/page)`}
+                      </span>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={safeRelocatePage <= 1}
+                          onClick={() => setRelocatePage(1)}
+                          title={isThai ? "หน้าแรก" : "First page"}
+                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                        >
+                          <ChevronsLeft size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={safeRelocatePage <= 1}
+                          onClick={() => setRelocatePage((p) => Math.max(1, p - 1))}
+                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <ChevronLeft size={13} />
+                          <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                        </button>
+
+                        {pageNumbers.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setRelocatePage(p)}
+                            className={`h-[26px] min-w-[26px] px-2 rounded-[4px] font-mono font-bold cursor-pointer ${
+                              p === safeRelocatePage
+                                ? "bg-purple-600 text-white"
+                                : "border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+
+                        <button
+                          type="button"
+                          disabled={safeRelocatePage >= totalRelocatePages}
+                          onClick={() =>
+                            setRelocatePage((p) => Math.min(totalRelocatePages, p + 1))
+                          }
+                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <span>{isThai ? "ถัดไป" : "Next"}</span>
+                          <ChevronRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={safeRelocatePage >= totalRelocatePages}
+                          onClick={() => setRelocatePage(totalRelocatePages)}
+                          title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                          className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                        >
+                          <ChevronsRight size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -10208,8 +10411,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 }
                 className="field !h-[30px] !min-h-[30px] !px-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-cyan-500 max-w-[220px]"
               >
-                <option value="ACTIVE">{isThai ? "สต๊อกคงเหลือ (พร้อมใช้ + เตรียมเบิก)" : "Active Stock (Available + Staged)"}</option>
+                <option value="ACTIVE">{isThai ? "สต๊อกคงเหลือ (ทั้งหมดยังไม่จ่ายออก)" : "Active Stock (All Unissued)"}</option>
                 <option value="available">{isThai ? "เฉพาะพร้อมใช้ (Available)" : "Available Only"}</option>
+                <option value="pending_inbound">{isThai ? "รอรับเข้า (ยังไม่สแกน Layout)" : "Pending Inbound (No Layout)"}</option>
+                <option value="waiting_sap">{isThai ? "รอข้อมูลSAP (สแกนแล้ว ยังไม่มี SAP)" : "Waiting SAP Data"}</option>
                 <option value="staged">{isThai ? "เฉพาะเตรียมเบิก (Staged)" : "Staged Only"}</option>
                 <option value="issued">{isThai ? "จ่ายออกแล้ว (Issued)" : "Issued"}</option>
                 <option value="ALL">{isThai ? "ทั้งหมด (All Records)" : "All Records"}</option>
@@ -10372,27 +10577,26 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           </span>
                         </td>
                         <td>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10.5px] font-bold ${
-                              c.status === "available"
-                                ? "bg-emerald-500/20 text-emerald-400"
-                                : c.status === "staged"
-                                ? "bg-amber-500/20 text-amber-400"
-                                : "bg-slate-500/20 text-slate-400"
-                            }`}
-                          >
-                            {c.status === "available"
-                              ? isThai
-                                ? "พร้อมใช้"
-                                : "Available"
-                              : c.status === "staged"
-                              ? isThai
-                                ? `เตรียมเบิก (${c.stagedMachineId || ""})`
-                                : "Staged"
-                              : isThai
-                              ? "จ่ายออกแล้ว"
-                              : "Issued"}
-                          </span>
+                          {(() => {
+                            const displayStatus = resolveCoilStockDisplayStatus(c);
+                            const badgeClass =
+                              displayStatus === "available"
+                                ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                : displayStatus === "pending_inbound"
+                                ? "bg-sky-500/20 text-sky-600 dark:text-sky-300"
+                                : displayStatus === "waiting_sap"
+                                ? "bg-orange-500/20 text-orange-600 dark:text-orange-300"
+                                : displayStatus === "staged"
+                                ? "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                                : "bg-slate-500/20 text-slate-500 dark:text-slate-400";
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap ${badgeClass}`}
+                              >
+                                {getCoilStockDisplayStatusLabel(c, isThai)}
+                              </span>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );

@@ -235,7 +235,7 @@ export function TmtRecheckDailyReport({
       `🕒 เวลาสรุปรายงาน: ${nowTime} น.`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `✅ ตรวจขึ้นสินค้าเสร็จสิ้น: ${analytics.totalVehicles} คัน (${analytics.totalDoCount} DO)`,
-      `📦 รายการทั้งหมด: ${analytics.totalItems} รายการ (สแกน ${analytics.totalScannedCoils} ม้วน${
+      `📦 รายการทั้งหมด: ${analytics.totalItems} รายการ (สแกน ${analytics.totalScannedCoils} แถบ${
         analytics.totalScrapItems > 0 ? ` · เศษ ${analytics.totalScrapItems} รายการ` : ""
       })`,
       `⚖️ น้ำหนักรวมสุทธิ: ${analytics.totalWeightKg.toLocaleString()} กก. (${analytics.totalWeightTon} ตัน)`,
@@ -263,7 +263,7 @@ export function TmtRecheckDailyReport({
           const scannedCount = v.items.filter((i) => i.requiresScan && i.scanned).length;
           const scrapCount = v.items.filter((i) => !i.requiresScan).length;
           const itemParts: string[] = [];
-          if (scannedCount > 0) itemParts.push(`${scannedCount} ม้วน`);
+          if (scannedCount > 0) itemParts.push(`${scannedCount} แถบ`);
           if (scrapCount > 0) itemParts.push(`เศษ ${scrapCount}`);
           const countText = itemParts.length > 0 ? itemParts.join("+") : `${v.items.length} รายการ`;
           const cust = v.customerNames.join(", ") || "-";
@@ -394,7 +394,7 @@ export function TmtRecheckDailyReport({
       const kpis = [
         { label: "ตรวจปล่อยแล้ว", val: `${analytics.totalVehicles} คัน`, sub: `${analytics.totalDoCount} DO`, color: "#0284c7" },
         { label: "น้ำหนักรวมสุทธิ", val: `${analytics.totalWeightTon} ตัน`, sub: `${analytics.totalWeightKg.toLocaleString()} กก.`, color: "#059669" },
-        { label: "รายการ / Batch", val: `${analytics.totalItems} รายการ`, sub: `สแกน ${analytics.totalScannedCoils} ม้วน`, color: "#0891b2" },
+        { label: "รายการ / Batch", val: `${analytics.totalItems} รายการ`, sub: `สแกน ${analytics.totalScannedCoils} แถบ`, color: "#0891b2" },
         { label: "คิวรอตรวจหน้างาน", val: `${activeVehicles.length} คัน`, sub: `${analytics.pendingWeightKg.toLocaleString()} กก.`, color: "#d97706" },
       ];
       kpis.forEach((k, idx) => {
@@ -747,12 +747,12 @@ export function TmtRecheckDailyReport({
 
         <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
           <div className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-            ปริมาณม้วน / รูปหลักฐาน
+            ปริมาณแถบ / รูปหลักฐาน
           </div>
           <div className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#1d2d3e] dark:text-white">
             {analytics.totalScannedCoils}{" "}
             <span className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-              ม้วนสแกน
+              แถบสแกน
             </span>
           </div>
           <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
@@ -853,7 +853,7 @@ export function TmtRecheckDailyReport({
                             {v.doNumbers.join(", ") || "-"}
                           </td>
                           <td className="py-2.5 px-3 text-center font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {scanned > 0 ? `${scanned} ม้วน` : `${v.items.length} รายการ`}
+                            {scanned > 0 ? `${scanned} แถบ` : `${v.items.length} รายการ`}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-[#1d2d3e] dark:text-white whitespace-nowrap">
                             {v.totalGrossWeight.toLocaleString()}

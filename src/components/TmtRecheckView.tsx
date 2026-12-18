@@ -693,7 +693,7 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
     if (scannedCount < reqScanCount) {
       await showWarningAlert(
         "ยังสแกน Batch ไม่ครบ",
-        `กรุณาสแกนบาร์โค้ดให้ครบทุกรายการก่อนยืนยัน (สแกนแล้ว ${scannedCount}/${reqScanCount} ม้วน)`
+        `กรุณาสแกนบาร์โค้ดให้ครบทุกรายการก่อนยืนยัน (สแกนแล้ว ${scannedCount}/${reqScanCount} แถบ)`
       );
       return;
     }
@@ -725,7 +725,7 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
       module: "TMT Recheck",
       sectionId: "slit_ops",
       reference: selectedVehicle.vehicleId,
-      activity: `ยืนยันขึ้นสินค้าครบถ้วน ทะเบียนรถ ${selectedVehicle.vehicleId} (${reqScanCount} ม้วน · รูป ${selectedVehicle.photos.length} รูป)`,
+      activity: `ยืนยันขึ้นสินค้าครบถ้วน ทะเบียนรถ ${selectedVehicle.vehicleId} (${reqScanCount} แถบ · รูป ${selectedVehicle.photos.length} รูป)`,
       status: "Completed",
     });
     setSelectedVehicleId(null);
@@ -908,7 +908,7 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
                       <th className="py-2.5 px-3.5 whitespace-nowrap">ทะเบียนรถ</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">ชื่อลูกค้า</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่ DO / SO</th>
-                      <th className="py-2.5 px-3.5 text-center whitespace-nowrap">ม้วน (สแกน)</th>
+                      <th className="py-2.5 px-3.5 text-center whitespace-nowrap">แถบ (สแกน)</th>
                       <th className="py-2.5 px-3.5 text-right whitespace-nowrap">น้ำหนักรวม (kg)</th>
                       <th className="py-2.5 px-3.5 text-center whitespace-nowrap">สถานะ</th>
                       <th className="py-2.5 px-3.5 text-right whitespace-nowrap">การจัดการ</th>
@@ -1049,7 +1049,7 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
 
                         <div className="pt-2 border-t border-[#e5edf2] dark:border-[#1e3a5f] flex items-center justify-between text-[12px] font-mono tabular-nums">
                           <span className="text-slate-500 dark:text-slate-400">
-                            ม้วน: <strong className="text-[#1d2d3e] dark:text-slate-100">{scannedCount}/{reqCount}</strong>
+                            แถบ: <strong className="text-[#1d2d3e] dark:text-slate-100">{scannedCount}/{reqCount}</strong>
                           </span>
                           <span className={v.photos.length > 0 ? "text-[#107e3e] dark:text-emerald-400" : "text-[#b45309] dark:text-amber-400"}>
                             รูป: <strong>{v.photos.length}</strong>
@@ -1284,7 +1284,7 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
                         <CheckCircle2 size={16} />
                         <span className="truncate">
                           {!isScanComplete
-                            ? `ยังสแกน Batch ไม่ครบ (${scannedCount}/${reqScanCount} ม้วน)`
+                            ? `ยังสแกน Batch ไม่ครบ (${scannedCount}/${reqScanCount} แถบ)`
                             : !hasRequiredPhoto
                             ? "กรุณาแนบรูปภาพก่อนยืนยัน (อย่างน้อย 1 รูป)"
                             : "ยืนยันข้อมูล"}
@@ -1335,8 +1335,8 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
             </div>
 
             <div className="bg-red-950/80 p-3.5 rounded-[4px] border border-red-700 text-left text-[13px] text-red-100 space-y-1">
-              <p className="font-bold text-yellow-300">ห้ามนำม้วนนี้ขึ้นรถเด็ดขาด!</p>
-              <p>• ม้วนนี้อาจเป็นของรถคันอื่น หรือไม่ได้อยู่ในใบสั่ง SAP</p>
+              <p className="font-bold text-yellow-300">ห้ามนำแถบนี้ขึ้นรถเด็ดขาด!</p>
+              <p>• แถบนี้อาจเป็นของรถคันอื่น หรือไม่ได้อยู่ในใบสั่ง SAP</p>
             </div>
 
             <button

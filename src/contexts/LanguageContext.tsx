@@ -332,7 +332,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     cardAdminWorkforceTitle: "Admin & Workforce (สถิติการมาทำงาน)",
     totalStockTonLabel: "สต็อกรวม",
     coilUnitsLabel: "จำนวนม้วน",
-    rollUnitsLabel: "จำนวนม้วน/โรล",
+    rollUnitsLabel: "จำนวนแถบ",
     spaceUtilizationLabel: "ความจุพื้นที่จัดเก็บ",
     readyToDispatchLabel: "พร้อมจ่าย",
     stockAuditStatusLabel: "สถานะการตรวจนับ",

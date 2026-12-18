@@ -1946,7 +1946,7 @@ export class BlueBasketSceneEngine {
       // Road-facing tilted barcode nameplate positioned right at THIS rack's open tip (ปลายแคร่)
       const statusCss = slot.hasAnyCoil ? "#38bdf8" : "#22c55e";
       const summaryTxt = slot.hasAnyCoil
-        ? `${Math.round(slot.layer1.usedWidthMm).toLocaleString()}mm · ${slot.totalCoils}ม้วน`
+        ? `${Math.round(slot.layer1.usedWidthMm).toLocaleString()}mm · ${slot.totalCoils}แถบ`
         : "แคร่ว่าง · ไม่จำกัดกว้าง";
       const signTex = createOverflowSignTexture(
         slot.basketCode,

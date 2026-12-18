@@ -1686,7 +1686,7 @@ export function DailyReportView({
     // Sheet 3: Outbound Summary by Building
     const bldgData = dispensingByBuildingSummary.map((b) => ({
       "อาคารต้นทาง (Building)": b.label,
-      "จำนวนม้วนที่จ่ายออก (Coils)": b.coils,
+      "จำนวนแถบที่จ่ายออก (Coils)": b.coils,
       "น้ำหนักที่จ่ายออก (kg)": b.weightKg,
       "น้ำหนักที่จ่ายออก (TON)": Number(b.tons.toFixed(3)),
       "สัดส่วน (%)": `${b.percentage}%`,
@@ -2185,11 +2185,11 @@ export function DailyReportView({
       "รับเข้า กะเช้า (kg)": d.inboundDayKg,
       "รับเข้า กะดึก (kg)": d.inboundNightKg,
       "รวมรับเข้ารายวัน (kg)": d.inboundTotalKg,
-      "จำนวนม้วนรับเข้า (Coils)": d.inboundCoils,
+      "จำนวนแถบรับเข้า (Coils)": d.inboundCoils,
       "เบิกจ่าย กะเช้า (kg)": d.outboundDayKg,
       "เบิกจ่าย กะดึก (kg)": d.outboundNightKg,
       "รวมเบิกจ่ายรายวัน (kg)": d.outboundTotalKg,
-      "จำนวนม้วนเบิกจ่าย (Coils)": d.outboundCoils,
+      "จำนวนแถบเบิกจ่าย (Coils)": d.outboundCoils,
       "ยอดสะสมรับเข้า MTD (kg)": d.cumulativeInboundKg,
       "ยอดสะสมเบิกจ่าย MTD (kg)": d.cumulativeOutboundKg,
       "ดุลสะสมสุทธิ MTD (kg)": d.cumulativeNetKg,
@@ -2206,7 +2206,7 @@ export function DailyReportView({
         "กะดึก (kg)": m.nightKg,
         "น้ำหนักสะสมรวม (kg)": m.totalKg,
         "น้ำหนักสะสมรวม (TON)": Number((m.totalKg / 1000).toFixed(3)),
-        "จำนวนม้วนสะสม (Coils)": m.coils,
+        "จำนวนแถบสะสม (Coils)": m.coils,
       })),
       ...monthlyAnalytics.dispensingMachineList.map((m) => ({
         "ประเภท (Type)": "เบิกจ่ายหน้าเครื่อง (Dispensing)",
@@ -2215,7 +2215,7 @@ export function DailyReportView({
         "กะดึก (kg)": m.nightKg,
         "น้ำหนักสะสมรวม (kg)": m.totalKg,
         "น้ำหนักสะสมรวม (TON)": Number((m.totalKg / 1000).toFixed(3)),
-        "จำนวนม้วนสะสม (Coils)": m.coils,
+        "จำนวนแถบสะสม (Coils)": m.coils,
       })),
     ];
     const wsMachines = XLSX.utils.json_to_sheet(machineSheetData);
@@ -3292,7 +3292,7 @@ export function DailyReportView({
 
     const activeDispensedBuildingLines = activeDispensingBuildings.map(
       (b) =>
-        `  • ${b.label}: ${b.coils} ${isThai ? "ม้วน" : "coils"} / ${b.weightKg.toLocaleString()} kg (${b.tons.toFixed(3)} TON)`
+        `  • ${b.label}: ${b.coils} ${isThai ? "แถบ" : "coils"} / ${b.weightKg.toLocaleString()} kg (${b.tons.toFixed(3)} TON)`
     );
 
     if (activeDispensedLines.length > 0) {
@@ -3310,7 +3310,7 @@ export function DailyReportView({
     lines.push(``);
     lines.push(
       isThai
-        ? `🔄 ยอดรวมทั้ง 2 กะ (กะเช้า+กะดึก): ${(bothShiftsSummary.grandTotalKg / 1000).toFixed(1)} TON (${bothShiftsSummary.grandTotalCoils} ม้วน)`
+        ? `🔄 ยอดรวมทั้ง 2 กะ (กะเช้า+กะดึก): ${(bothShiftsSummary.grandTotalKg / 1000).toFixed(1)} TON (${bothShiftsSummary.grandTotalCoils} แถบ)`
         : `🔄 Combined 2 Shifts Total: ${(bothShiftsSummary.grandTotalKg / 1000).toFixed(1)} TON (${bothShiftsSummary.grandTotalCoils} coils)`
     );
 
@@ -3991,7 +3991,7 @@ export function DailyReportView({
                         >
                           {inboundKg > 0
                             ? `${inboundKg >= 1000 ? `${(inboundKg / 1000).toFixed(1)}k` : inboundKg.toLocaleString()} kg (${coilCount})`
-                            : `${coilCount} ${isThai ? "ม้วน" : "coils"}`}
+                            : `${coilCount} ${isThai ? "แถบ" : "coils"}`}
                         </text>
                       </>
                     )}
@@ -4134,7 +4134,7 @@ export function DailyReportView({
             <span className="text-[#6a6d70] dark:text-slate-400">
               {activeDispensingBuildings.length > 0
                 ? isThai
-                  ? `จ่ายออกจาก ${activeDispensingBuildings.length} อาคาร · รวม ${machineDispensingRecords.length} ม้วน (${(totalDispensedWeightKg / 1000).toFixed(3)} TON)`
+                  ? `จ่ายออกจาก ${activeDispensingBuildings.length} อาคาร · รวม ${machineDispensingRecords.length} แถบ (${(totalDispensedWeightKg / 1000).toFixed(3)} TON)`
                   : `From ${activeDispensingBuildings.length} buildings · ${machineDispensingRecords.length} coils (${(totalDispensedWeightKg / 1000).toFixed(3)} TON)`
                 : isThai
                 ? "ยังไม่มีรายการจ่ายออกในกะนี้"
@@ -4214,7 +4214,7 @@ export function DailyReportView({
                         : "text-[#8c96a0] dark:text-slate-500"
                     }`}
                   >
-                    {b.coils} {isThai ? "ม้วน" : "coils"}
+                    {b.coils} {isThai ? "แถบ" : "coils"}
                   </span>
                 </div>
 
@@ -4269,7 +4269,7 @@ export function DailyReportView({
                 {bothShiftsSummary.totalInboundKg.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">kg</span>
               </div>
               <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                {(bothShiftsSummary.totalInboundKg / 1000).toFixed(2)} TON ({bothShiftsSummary.totalInboundCoils} {isThai ? "ม้วน" : "coils"})
+                {(bothShiftsSummary.totalInboundKg / 1000).toFixed(2)} TON ({bothShiftsSummary.totalInboundCoils} {isThai ? "แถบ" : "coils"})
               </div>
             </div>
 
@@ -4282,7 +4282,7 @@ export function DailyReportView({
                 {bothShiftsSummary.totalOutboundKg.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">kg</span>
               </div>
               <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                {(bothShiftsSummary.totalOutboundKg / 1000).toFixed(2)} TON ({bothShiftsSummary.totalOutboundCoils} {isThai ? "ม้วน" : "coils"})
+                {(bothShiftsSummary.totalOutboundKg / 1000).toFixed(2)} TON ({bothShiftsSummary.totalOutboundCoils} {isThai ? "แถบ" : "coils"})
               </div>
             </div>
           </div>
@@ -4335,7 +4335,7 @@ export function DailyReportView({
                   {(bothShiftsSummary.grandTotalKg / 1000).toFixed(1)} T
                 </span>
                 <span className="text-[9px] font-bold text-slate-400 mt-0.5">
-                  ({bothShiftsSummary.grandTotalCoils} {isThai ? "ม้วน" : "coils"})
+                  ({bothShiftsSummary.grandTotalCoils} {isThai ? "แถบ" : "coils"})
                 </span>
               </div>
             </div>
@@ -4356,7 +4356,7 @@ export function DailyReportView({
                     </div>
                     <div className="flex items-center gap-2 font-mono text-[10.5px] sm:text-[11px]">
                       <span className="font-bold text-slate-700 dark:text-slate-300">
-                        {item.totalKg.toLocaleString()} kg ({item.totalCoils} {isThai ? "ม้วน" : "coils"})
+                        {item.totalKg.toLocaleString()} kg ({item.totalCoils} {isThai ? "แถบ" : "coils"})
                       </span>
                       <span
                         className={`font-black ${
@@ -4510,7 +4510,7 @@ export function DailyReportView({
                       >
                         {d.inbound > 0
                           ? `${d.inbound >= 1000 ? `${(d.inbound / 1000).toFixed(1)}k` : d.inbound}`
-                          : `${d.inboundCoils} ม้วน`}
+                          : `${d.inboundCoils} แถบ`}
                       </text>
                     )}
 
@@ -4528,7 +4528,7 @@ export function DailyReportView({
                       >
                         {d.dispensed > 0
                           ? `${d.dispensed >= 1000 ? `${(d.dispensed / 1000).toFixed(1)}k` : d.dispensed}`
-                          : `${d.dispensedCoils} ม้วน`}
+                          : `${d.dispensedCoils} แถบ`}
                       </text>
                     )}
 
@@ -5030,7 +5030,7 @@ export function DailyReportView({
               </div>
               <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-cyan-600 dark:text-cyan-400 font-bold font-mono tabular-nums truncate">
                 = {(monthlyAnalytics.totalInboundKg / 1000).toFixed(3)} TON ({monthlyAnalytics.totalInboundCoils}{" "}
-                {isThai ? "ม้วน" : "coils"})
+                {isThai ? "แถบ" : "coils"})
               </div>
             </div>
 
@@ -5052,7 +5052,7 @@ export function DailyReportView({
               </div>
               <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-amber-600 dark:text-amber-400 font-bold font-mono tabular-nums truncate">
                 = {(monthlyAnalytics.totalOutboundKg / 1000).toFixed(3)} TON ({monthlyAnalytics.totalOutboundCoils}{" "}
-                {isThai ? "ม้วน" : "coils"})
+                {isThai ? "แถบ" : "coils"})
               </div>
             </div>
 
@@ -5182,7 +5182,7 @@ export function DailyReportView({
                     return (
                       <g key={d.dateStr} className="group cursor-pointer">
                         <title>
-                          {`${d.dateStr}\nรับเข้า: ${d.inboundTotalKg.toLocaleString()} kg (${d.inboundCoils} ม้วน)\nเบิกจ่าย: ${d.outboundTotalKg.toLocaleString()} kg (${d.outboundCoils} ม้วน)\nสะสมรับเข้า (MTD): ${d.cumulativeInboundKg.toLocaleString()} kg\nสะสมเบิกจ่าย (MTD): ${d.cumulativeOutboundKg.toLocaleString()} kg`}
+                          {`${d.dateStr}\nรับเข้า: ${d.inboundTotalKg.toLocaleString()} kg (${d.inboundCoils} แถบ)\nเบิกจ่าย: ${d.outboundTotalKg.toLocaleString()} kg (${d.outboundCoils} แถบ)\nสะสมรับเข้า (MTD): ${d.cumulativeInboundKg.toLocaleString()} kg\nสะสมเบิกจ่าย (MTD): ${d.cumulativeOutboundKg.toLocaleString()} kg`}
                         </title>
 
                         {/* Inbound Bar */}
@@ -5342,7 +5342,7 @@ export function DailyReportView({
                   >
                     <span className="font-bold text-cyan-600 dark:text-cyan-400">{m.machine}</span>
                     <span className="text-slate-700 dark:text-slate-300 font-bold tabular-nums">
-                      {m.totalKg.toLocaleString()} kg ({m.coils} {isThai ? "ม้วน" : "coils"})
+                      {m.totalKg.toLocaleString()} kg ({m.coils} {isThai ? "แถบ" : "coils"})
                     </span>
                   </div>
                 ))}
@@ -5447,7 +5447,7 @@ export function DailyReportView({
                   >
                     <span className="font-bold text-amber-600 dark:text-amber-400">{m.machine}</span>
                     <span className="text-slate-700 dark:text-slate-300 font-bold tabular-nums">
-                      {m.totalKg.toLocaleString()} kg ({m.coils} {isThai ? "ม้วน" : "coils"})
+                      {m.totalKg.toLocaleString()} kg ({m.coils} {isThai ? "แถบ" : "coils"})
                     </span>
                   </div>
                 ))}
@@ -5479,7 +5479,7 @@ export function DailyReportView({
                   </div>
                   <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                     {(monthlyAnalytics.totalInboundKg / 1000).toFixed(2)} TON ({monthlyAnalytics.totalInboundCoils}{" "}
-                    {isThai ? "ม้วน" : "coils"})
+                    {isThai ? "แถบ" : "coils"})
                   </div>
                 </div>
 
@@ -5494,7 +5494,7 @@ export function DailyReportView({
                   </div>
                   <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                     {(monthlyAnalytics.totalOutboundKg / 1000).toFixed(2)} TON ({monthlyAnalytics.totalOutboundCoils}{" "}
-                    {isThai ? "ม้วน" : "coils"})
+                    {isThai ? "แถบ" : "coils"})
                   </div>
                 </div>
               </div>
@@ -5546,7 +5546,7 @@ export function DailyReportView({
                       {(monthlyAnalytics.grandTotalKg / 1000).toFixed(1)} T
                     </span>
                     <span className="text-[9px] font-bold text-slate-400 mt-0.5">
-                      ({monthlyAnalytics.grandTotalCoils} {isThai ? "ม้วน" : "coils"})
+                      ({monthlyAnalytics.grandTotalCoils} {isThai ? "แถบ" : "coils"})
                     </span>
                   </div>
                 </div>
