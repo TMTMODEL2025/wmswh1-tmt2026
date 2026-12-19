@@ -76,6 +76,11 @@ import {
   evaluateRelocateDestination,
   stripLocationLayerSuffix as stripRelocateLayerSuffix,
 } from "../utils/slitRelocateValidation";
+import {
+  describeScannedExternalLocation,
+  normalizeScannedLocationBarcode,
+  validateExternalInboundSubmission,
+} from "../utils/slitExternalInboundLocation";
 import { TmtRecheckView } from "./TmtRecheckView";
 import {
   ensureBasketInMasterLayout,
@@ -326,9 +331,9 @@ export const OUTBOUND_MACHINES: MachineDef[] = [
   // Mini Lines (มินิ 2 เครื่อง: ML01, ML02)
   { id: "ML01", name: "ML01", type: "mini", categoryTh: "มินิ", categoryEn: "Mini Line" },
   { id: "ML02", name: "ML02", type: "mini", categoryTh: "มินิ", categoryEn: "Mini Line" },
-  // Lip Channel (ตัวซีมีขอบ 2 เครื่อง: ZF01, ZF02)
-  { id: "ZF01", name: "ZF01", type: "lip_channel", categoryTh: "ตัวซีมีขอบ", categoryEn: "Lip Channel" },
-  { id: "ZF02", name: "ZF02", type: "lip_channel", categoryTh: "ตัวซีมีขอบ", categoryEn: "Lip Channel" },
+  // Lip Channel (ZF 2 เครื่อง: ZF01, ZF02)
+  { id: "ZF01", name: "ZF01", type: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
+  { id: "ZF02", name: "ZF02", type: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
 ];
 
 // Factory location (FAC) mapping for machine cards
@@ -361,7 +366,7 @@ export const MACHINE_CATEGORIES = [
   { key: "pipe" as const, labelTh: "TM", labelEn: "TM (14)", count: 14 },
   { key: "c_channel" as const, labelTh: "CF", labelEn: "CF (4)", count: 4 },
   { key: "mini" as const, labelTh: "มินิ", labelEn: "Mini (2)", count: 2 },
-  { key: "lip_channel" as const, labelTh: "ตัวซีมีขอบ", labelEn: "Lip Channel (2)", count: 2 },
+  { key: "lip_channel" as const, labelTh: "ZF", labelEn: "ZF (2)", count: 2 },
 ];
 
 export const USER_EXACT_SAP_SAMPLE_TEXT = "";
@@ -1059,29 +1064,41 @@ export function SlitFilmManagement({
 
   // Inbound Source Type: "internal" (SM01-SM04) vs "external" (รับเข้าภายนอก/ซื้อจากลูกค้า)
   const [inboundSourceType, setInboundSourceType] = useState<"internal" | "external">("internal");
-  const [externalBuilding, setExternalBuilding] = useState<string>("H");
-  const [externalRow, setExternalRow] = useState<string>("A");
-  const [externalBasketNo, setExternalBasketNo] = useState<string>("1");
+  const [externalLocationInput, setExternalLocationInput] = useState<string>("");
+  const [externalLocationLayer, setExternalLocationLayer] = useState<1 | 2 | null>(null);
+  const [externalLocationLayerPrompt, setExternalLocationLayerPrompt] = useState<string | null>(null);
+  const [isExternalLocationCameraActive, setIsExternalLocationCameraActive] = useState<boolean>(false);
   const [externalBatchInput, setExternalBatchInput] = useState<string>("");
   const [externalBatchError, setExternalBatchError] = useState<string | null>(null);
   const [externalScannedSuccessToast, setExternalScannedSuccessToast] = useState<string | null>(null);
   const [isExternalCameraActive, setIsExternalCameraActive] = useState<boolean>(false);
+  const externalLocationInputRef = useRef<HTMLInputElement>(null);
+  const externalLocationCameraBoxRef = useRef<HTMLDivElement>(null);
   const externalBatchInputRef = useRef<HTMLInputElement>(null);
   const externalCameraBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activeMode !== "inbound" || inboundSourceType !== "external") {
       setIsExternalCameraActive(false);
+      setIsExternalLocationCameraActive(false);
     }
   }, [activeMode, inboundSourceType]);
 
   useEffect(() => {
     if (isExternalCameraActive) {
       setTimeout(() => {
-        externalCameraBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        externalCameraBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 60);
     }
   }, [isExternalCameraActive]);
+
+  useEffect(() => {
+    if (isExternalLocationCameraActive) {
+      setTimeout(() => {
+        externalLocationCameraBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }, [isExternalLocationCameraActive]);
 
   // Inbound Machines List (Default SM01-SM04, extensible by user and persisted in localStorage)
   const [inboundMachines, setInboundMachines] = useState<string[]>(() => {
@@ -1923,9 +1940,10 @@ export function SlitFilmManagement({
       mini: { typeKey: "mini", categoryTh: "มินิ", categoryEn: "Mini Line" },
       ml: { typeKey: "mini", categoryTh: "มินิ", categoryEn: "Mini Line" },
       "มินิ - mini line (ml)": { typeKey: "mini", categoryTh: "มินิ", categoryEn: "Mini Line" },
-      lip_channel: { typeKey: "lip_channel", categoryTh: "ตัวซีมีขอบ", categoryEn: "Lip Channel" },
-      zf: { typeKey: "lip_channel", categoryTh: "ตัวซีมีขอบ", categoryEn: "Lip Channel" },
-      "ตัวซีมีขอบ - lip channel (zf)": { typeKey: "lip_channel", categoryTh: "ตัวซีมีขอบ", categoryEn: "Lip Channel" },
+      lip_channel: { typeKey: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
+      zf: { typeKey: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
+      "ตัวซีมีขอบ - lip channel (zf)": { typeKey: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
+      "zf - lip channel": { typeKey: "lip_channel", categoryTh: "ZF", categoryEn: "ZF" },
     };
 
     const lowerCatInput = cleanedCatInput.toLowerCase();
@@ -3632,6 +3650,111 @@ export function SlitFilmManagement({
     stripLocationLayerSuffix,
   ]);
 
+  // Decoded metadata & live Layer 1 / Layer 2 occupancy stats for External Inbound scanned Location
+  const externalLocationInfo = useMemo(
+    () => describeScannedExternalLocation(externalLocationInput, isThai),
+    [externalLocationInput, isThai]
+  );
+
+  const externalLocationLayerStats = useMemo(() => {
+    const raw = normalizeScannedLocationBarcode(externalLocationInput);
+    if (activeMode !== "inbound" || inboundSourceType !== "external" || !raw) {
+      return null;
+    }
+
+    const parsedTarget = parseBasketLocation(raw);
+    const baseLocation = parsedTarget ? parsedTarget.basketCode : stripLocationLayerSuffix(raw);
+    if (!baseLocation) return null;
+
+    const outboundSet = new Set<string>();
+    for (const outRec of outboundList) {
+      if (outRec.batch) outboundSet.add(outRec.batch.trim().toUpperCase());
+    }
+
+    const layer1 = { count: 0, usedWidthMm: 0, totalWeightKg: 0 };
+    const layer2 = { count: 0, usedWidthMm: 0, totalWeightKg: 0 };
+
+    for (const rec of inboundList) {
+      const bKey = (rec.batch || "").trim().toUpperCase();
+      if (!bKey || outboundSet.has(bKey)) continue;
+      const recLoc = (rec.location || "").trim().toUpperCase();
+      if (!recLoc || recLoc === "-") continue;
+
+      let matchedLayer: 1 | 2 | null = null;
+      if (parsedTarget) {
+        const recParsed = parseBasketLocation(recLoc);
+        if (recParsed && recParsed.basketCode === parsedTarget.basketCode) {
+          matchedLayer = recParsed.layer;
+        }
+      } else if (stripLocationLayerSuffix(recLoc) === baseLocation) {
+        matchedLayer = /[-/_]?(?:L|LAYER|ชั้น)2$/i.test(recLoc) ? 2 : 1;
+      }
+
+      if (matchedLayer === 1) {
+        layer1.count += 1;
+        layer1.usedWidthMm += getBatchWidthMm(rec.batch, rec.width);
+        layer1.totalWeightKg += rec.weightKg || 0;
+      } else if (matchedLayer === 2) {
+        layer2.count += 1;
+        layer2.usedWidthMm += getBatchWidthMm(rec.batch, rec.width);
+        layer2.totalWeightKg += rec.weightKg || 0;
+      }
+    }
+
+    return {
+      baseLocation,
+      isBlueBasket: Boolean(
+        parsedTarget && isBlueBasketBuilding(parsedTarget.buildingId)
+      ),
+      layer1,
+      layer2,
+    };
+  }, [
+    activeMode,
+    inboundSourceType,
+    externalLocationInput,
+    inboundList,
+    outboundList,
+    sapMasterMap,
+    inboundByBatchMap,
+    stripLocationLayerSuffix,
+  ]);
+
+  const handleExternalLocationBarcodeChange = useCallback(
+    (rawInput: string, fromScan = false) => {
+      const cleaned = normalizeScannedLocationBarcode(rawInput);
+      const prevBase = stripLocationLayerSuffix(externalLocationInput);
+      const nextBase = stripLocationLayerSuffix(cleaned);
+      setExternalLocationInput(cleaned);
+      if (externalBatchError) setExternalBatchError(null);
+
+      if (!cleaned) {
+        setExternalLocationLayer(null);
+        setExternalLocationLayerPrompt(null);
+        return;
+      }
+
+      const info = describeScannedExternalLocation(cleaned, isThai);
+      if (info?.isSingleTierOnly) {
+        setExternalLocationLayer(1);
+        setExternalLocationLayerPrompt(null);
+      } else if (info?.explicitLayer) {
+        setExternalLocationLayer(info.explicitLayer);
+        setExternalLocationLayerPrompt(null);
+      } else if (nextBase !== prevBase || fromScan) {
+        setExternalLocationLayer(null);
+        setExternalLocationLayerPrompt(
+          fromScan
+            ? isThai
+              ? `สแกน Location [${info?.baseCode || nextBase}] แล้ว — กรุณาเลือกชั้นที่วางก่อนบันทึก`
+              : `Location [${info?.baseCode || nextBase}] scanned — please select a stack layer.`
+            : null
+        );
+      }
+    },
+    [externalLocationInput, externalBatchError, isThai, stripLocationLayerSuffix]
+  );
+
   // AGENT.MD Compliance: Collapsible Section (Default: Collapsed)
   const [isTableCollapsed, setIsTableCollapsed] = useState<boolean>(true);
 
@@ -4364,6 +4487,18 @@ export function SlitFilmManagement({
   const [relocateCameraTarget, setRelocateCameraTarget] = useState<"batch" | "destination" | null>(null);
   const relocateInputRef = useRef<HTMLInputElement>(null);
   const destinationLayoutInputRef = useRef<HTMLInputElement>(null);
+  const relocateCameraBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (relocateCameraTarget !== null) {
+      setTimeout(() => {
+        relocateCameraBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }, 60);
+    }
+  }, [relocateCameraTarget]);
 
   const handleDestinationLayoutChange = useCallback(
     (rawValue: string) => {
@@ -5528,28 +5663,33 @@ export function SlitFilmManagement({
   // Handle confirming External Inbound (ซื้อจากลูกค้า/Supplier)
   const handleConfirmExternalInbound = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const rawBatch = externalBatchInput.trim().toUpperCase();
-    if (!rawBatch) {
-      setExternalBatchError(
-        isThai ? "กรุณาสแกนหรือกรอกรหัส Batch 10 หลัก" : "Please scan or enter 10-character Batch code"
-      );
-      playScanSound(false);
-      return;
-    }
-    const cleanB = cleanBarcode(rawBatch);
-    if (!/^[A-Za-z0-9]{10}$/.test(cleanB)) {
-      setExternalBatchError(
-        isThai ? "รหัส Batch ต้องเป็นตัวอักษร/ตัวเลข 10 หลักเท่านั้น" : "Batch must be 10 alphanumeric characters"
-      );
-      playScanSound(false);
+    const validation = validateExternalInboundSubmission({
+      rawLocation: externalLocationInput,
+      selectedLayer: externalLocationLayer,
+      rawBatch: externalBatchInput,
+      isBlueBasket: Boolean(externalLocationLayerStats?.isBlueBasket),
+      layer1Count: externalLocationLayerStats?.layer1.count || 0,
+      isThai,
+    });
+
+    if (!validation.ok) {
+      setExternalBatchError(validation.message);
+      if (soundEnabled) playScanSound(false);
+      if (validation.field === "location") {
+        externalLocationInputRef.current?.focus();
+      } else if (validation.field === "batch") {
+        externalBatchInputRef.current?.focus();
+      }
       return;
     }
 
-    const bId = parseInt(externalBasketNo, 10) || 1;
-    const locStr = `${externalBuilding}-${externalRow}${String(bId).padStart(2, "0")}`;
+    const { cleanBatch: cleanB, finalLocation: locStr } = validation;
 
     // Ensure target basket exists in master layout so it appears in Space Management
-    ensureBasketInMasterLayout(externalBuilding as any, externalRow, String(bId));
+    if (isValidWarehouseBasketLocation(locStr)) {
+      const { bId, rId, basketId } = parseWarehouseBasketLocation(locStr);
+      ensureBasketInMasterLayout(bId, rId, basketId);
+    }
 
     const matchedSap = sapMasterMap.get(cleanB);
     const dateNow = new Date();
@@ -5598,8 +5738,9 @@ export function SlitFilmManagement({
     await batchSaveInboundToCloud([newRecord]);
     setStockCurrentPage(1);
 
-    playScanSound(true);
+    if (soundEnabled) playScanSound(true);
     setExternalBatchError(null);
+    setExternalLocationLayerPrompt(null);
     setExternalBatchInput("");
     setExternalScannedSuccessToast(
       isThai
@@ -6990,14 +7131,14 @@ export function SlitFilmManagement({
                   </span>
                 </span>
 
-                <div className="flex items-center gap-2">
-                  <span className="hidden sm:inline text-[11px] font-mono font-medium text-slate-400">
+                <div className="hidden sm:flex items-center gap-2">
+                  <span className="text-[11px] font-mono font-medium text-slate-400">
                     {isThai ? "แตะเพื่อเริ่มสแกน" : "Tap to scan"}
                   </span>
                   <button
                     type="button"
                     onClick={handleOpenAddInboundMachine}
-                    className={`hidden sm:inline-flex ${FIORI_BTN_PRIMARY}`}
+                    className={FIORI_BTN_PRIMARY}
                   >
                     <Plus size={14} />
                     <span>{isThai ? "เพิ่มเครื่องใหม่" : "Add Machine"}</span>
@@ -7180,8 +7321,38 @@ export function SlitFilmManagement({
       ) : (
             /* External Purchase Inbound Form Panel */
             <div className="space-y-2.5">
+              {/* Top-Most Primary Camera Viewfinder for External Inbound Location */}
+              {isExternalLocationCameraActive && (
+                <div
+                  ref={externalLocationCameraBoxRef}
+                  className="w-full max-w-md mx-auto rounded-xl bg-white dark:bg-[#0c1930] border border-cyan-300 dark:border-[#1e3a5f] p-2 shadow-sm"
+                >
+                  <CameraBarcodeScanner
+                    isThai={isThai}
+                    placeholderText={
+                      isThai
+                        ? "เล็งกล้องไปที่บาร์โค้ด Location จัดเก็บ (เช่น H2/A1)"
+                        : "Aim camera at storage Location barcode (e.g. H2/A1)"
+                    }
+                    onScan={(decoded) => {
+                      const cleaned = normalizeScannedLocationBarcode(cleanBarcode(decoded));
+                      if (!cleaned) return;
+                      handleExternalLocationBarcodeChange(cleaned, true);
+                      setIsExternalLocationCameraActive(false);
+                      if (soundEnabled) playScanSound(true);
+                    }}
+                    onClose={() => {
+                      setIsExternalLocationCameraActive(false);
+                      setTimeout(() => {
+                        externalLocationInputRef.current?.focus();
+                      }, 100);
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Top-Most Primary Camera Viewfinder for External Inbound Batch (1D Barcode Only) */}
-              {isExternalCameraActive && (
+              {isExternalCameraActive && !isExternalLocationCameraActive && (
                 <div
                   ref={externalCameraBoxRef}
                   className="w-full max-w-md mx-auto rounded-xl bg-white dark:bg-[#0c1930] border border-purple-200 dark:border-[#1e3a5f] p-2 shadow-sm"
@@ -7216,24 +7387,17 @@ export function SlitFilmManagement({
               )}
 
               <div className="px-3 py-3 sm:px-[18px] sm:py-3.5 rounded-[4px] border bg-white dark:bg-[#111e38] border-[#b9c9d2] dark:border-[#1e3a5f] shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1e3a5f] pb-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/50 text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f]">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1e3a5f] pb-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/50 text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
                     <Truck size={18} />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {isThai ? "รับเข้าภายนอก (ซื้อจากลูกค้า / Supplier)" : "External Purchase Inbound Receiving"}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {isThai
-                        ? "สแกน Batch 10 หลัก และเลือกคลัง/ตำแหน่งจัดเก็บ ข้อมูล spec จะดึงจาก SAP อัตโนมัติ"
-                        : "Scan 10-digit Batch & select storage location. Specs match automatically with SAP."}
-                    </p>
-                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {isThai ? "รับเข้าภายนอก (ซื้อจากลูกค้า / Supplier)" : "External Purchase Inbound"}
+                  </h3>
                 </div>
 
-                <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono font-bold bg-[#edf7fb] dark:bg-sky-950 text-[#075985] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f]">
+                <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono font-bold bg-[#edf7fb] dark:bg-sky-950 text-[#075985] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
                   EXTERNAL
                 </span>
               </div>
@@ -7253,80 +7417,311 @@ export function SlitFilmManagement({
               )}
 
               <form onSubmit={handleConfirmExternalInbound} className="space-y-3">
-                {/* 1. Storage Location Picker (Building + Row + Basket) */}
+                {/* 1. Storage Location Barcode Scanner (Matches Transfer-In without Machine) */}
                 <div className="px-3 py-2.5 sm:px-[16px] sm:py-3 rounded-[4px] bg-[#f5f7fa] dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] space-y-2.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <MapPin size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                      <span>{isThai ? "เลือกตำแหน่งจัดเก็บ (Storage Location):" : "Select Storage Location:"}</span>
-                    </span>
-                    <span className="font-mono text-sm font-bold text-[#075985] dark:text-[#38bdf8]">
-                      {externalBuilding}-{externalRow}{String(parseInt(externalBasketNo, 10) || 1).padStart(2, "0")}
-                    </span>
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {/* Building Selection */}
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                        {isThai ? "1. คลัง/อาคาร:" : "1. Building:"}
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="external-location-barcode-input"
+                      className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 min-w-0"
+                    >
+                      <Barcode size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                      <span className="truncate">
+                        {isThai ? "สแกนบาร์โค้ด Location จัดเก็บ:" : "Scan Location Barcode:"}
                       </span>
-                      <div className="inline-flex min-h-[36px] w-full flex-wrap items-center gap-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] p-0.5">
-                        {["H", "F", "E9", "E10", "I"].map((bld) => (
-                          <button
-                            key={bld}
-                            type="button"
-                            onClick={() => setExternalBuilding(bld)}
-                            className={`h-[30px] flex-1 px-2 rounded-[3px] !text-[13px] font-semibold font-mono cursor-pointer transition-colors ${
-                              externalBuilding === bld
-                                ? "bg-[#087eaf] text-white"
-                                : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
-                            }`}
-                          >
-                            {bld}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Row Selection */}
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                        {isThai ? "2. แถว (Row):" : "2. Row:"}
+                      <span className="text-[10px] text-rose-500 font-bold uppercase shrink-0">
+                        {isThai ? "* บังคับ" : "* Req"}
                       </span>
-                      <select
-                        value={externalRow}
-                        onChange={(e) => setExternalRow(e.target.value)}
-                        className={`w-full px-3 font-mono ${FIORI_CONTROL_INPUT}`}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExternalCameraActive(false);
+                        setIsExternalLocationCameraActive((prev) => !prev);
+                      }}
+                      className={
+                        isExternalLocationCameraActive
+                          ? `${FIORI_BTN_COMPACT_DANGER} min-h-[34px] sm:min-h-[28px]`
+                          : `${FIORI_BTN_COMPACT_SECONDARY} min-h-[34px] sm:min-h-[28px]`
+                      }
+                    >
+                      <Camera size={13} className="shrink-0" />
+                      <span>
+                        {isExternalLocationCameraActive
+                          ? isThai
+                            ? "ปิดกล้อง"
+                            : "Close Cam"
+                          : isThai
+                          ? "สแกน Location"
+                          : "Scan Location"}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      id="external-location-barcode-input"
+                      ref={externalLocationInputRef}
+                      type="text"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      value={externalLocationInput}
+                      onChange={(e) => handleExternalLocationBarcodeChange(e.target.value, false)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && externalLocationInput.trim()) {
+                          e.preventDefault();
+                          if (externalLocationInfo?.isSingleTierOnly || externalLocationLayer) {
+                            externalBatchInputRef.current?.focus();
+                          } else {
+                            externalLocationInputRef.current?.blur();
+                            setExternalLocationLayerPrompt(
+                              isThai
+                                ? `สแกน Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] แล้ว — กรุณาเลือกชั้นที่วางก่อนบันทึก`
+                                : `Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] scanned — please select a stack layer.`
+                            );
+                          }
+                          if (soundEnabled) playScanSound(true);
+                        }
+                      }}
+                      placeholder={
+                        isThai
+                          ? "ยิงหรือพิมพ์บาร์โค้ด Location เช่น H2/A1, F-A01..."
+                          : "Scan or enter Location e.g. H2/A1, F-A01..."
+                      }
+                      className="w-full min-h-[42px] sm:min-h-[38px] pl-3.5 pr-20 py-2 text-base sm:text-base font-mono font-bold tracking-wider rounded-[6px] bg-white dark:bg-[#0c1930] border-2 border-[#087eaf] dark:border-cyan-500 text-slate-900 dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20"
+                    />
+                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                      {externalLocationInput.trim().length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExternalLocationInput("");
+                            setExternalLocationLayer(null);
+                            setExternalLocationLayerPrompt(null);
+                            if (externalBatchError) setExternalBatchError(null);
+                            setTimeout(() => externalLocationInputRef.current?.focus(), 40);
+                          }}
+                          className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title={isThai ? "ล้างเพื่อสแกน Location ใหม่" : "Clear Location"}
+                          aria-label={isThai ? "ล้าง Location" : "Clear Location"}
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExternalCameraActive(false);
+                          setIsExternalLocationCameraActive((prev) => !prev);
+                        }}
+                        className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-md text-[#087eaf] dark:text-cyan-400 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                        title={isThai ? "เปิด/ปิดกล้องสแกนบาร์โค้ด Location" : "Toggle Location camera scanner"}
+                        aria-label={isThai ? "เปิดกล้องสแกน Location" : "Open Location camera scanner"}
                       >
-                        {["A", "B", "C", "D", "E"].map((r) => (
-                          <option key={r} value={r}>
-                            {isThai ? `แถว ${r}` : `Row ${r}`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Basket Number Input */}
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                        {isThai ? "3. ตะกร้าที่:" : "3. Basket No:"}
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={300}
-                        value={externalBasketNo}
-                        onChange={(e) => setExternalBasketNo(e.target.value)}
-                        className={`w-full px-3 font-mono ${FIORI_CONTROL_INPUT}`}
-                      />
+                        <Camera size={18} />
+                      </button>
                     </div>
                   </div>
+
+                  {/* Decoded Location Summary & Stack Layer Selection */}
+                  {externalLocationInfo && (
+                    <div className="space-y-2.5 pt-0.5 animate-fade-in">
+                      {/* Human-Readable Decoded Location Badge */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#b9c9d2] dark:border-[#1e3a5f]">
+                        <div className="flex items-center gap-1.5 min-w-0 text-xs font-bold text-slate-700 dark:text-slate-200">
+                          <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                          <span className="truncate">{externalLocationInfo.summaryText}</span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-[3px] font-mono text-[11px] font-black border shrink-0 ${
+                            externalLocationInfo.isSingleTierOnly || externalLocationLayer
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+                          }`}
+                        >
+                          {externalLocationInfo.isSingleTierOnly
+                            ? externalLocationInfo.baseCode
+                            : externalLocationLayer
+                            ? buildFinalLocationWithLayer(externalLocationInput, externalLocationLayer)
+                            : isThai
+                            ? "รอเลือกชั้น"
+                            : "Choose Layer"}
+                        </span>
+                      </div>
+
+                      {/* Stack Layer Selection (L1 / L2) for 2-Tier Baskets */}
+                      {!externalLocationInfo.isSingleTierOnly && (
+                        <div className="p-2.5 rounded-[6px] bg-white dark:bg-[#111e38] border border-cyan-400/70 dark:border-cyan-500/40 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                              <Layers size={14} className="text-cyan-500" />
+                              <span>{isThai ? "เลือกชั้นที่วาง:" : "Select Stack Layer:"}</span>
+                              <span className="text-[10px] text-rose-500 font-extrabold">
+                                {isThai ? "* เลือกก่อนบันทึก" : "* Required"}
+                              </span>
+                            </span>
+                          </div>
+
+                          {externalLocationLayerPrompt && !externalLocationLayer && (
+                            <div className="px-2.5 py-1.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-300/80 dark:border-cyan-700/60 text-cyan-800 dark:text-cyan-200 text-[11px] font-semibold flex items-center gap-1.5">
+                              <Info size={13} className="shrink-0 text-cyan-600 dark:text-cyan-400" />
+                              <span>{externalLocationLayerPrompt}</span>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {([1, 2] as const).map((layerNum) => {
+                              const isL2BlockedByEmptyL1 =
+                                layerNum === 2 &&
+                                Boolean(
+                                  externalLocationLayerStats?.isBlueBasket &&
+                                    externalLocationLayerStats.layer1.count === 0
+                                );
+                              const isSelected =
+                                !isL2BlockedByEmptyL1 &&
+                                externalLocationLayer === layerNum;
+                              const stats =
+                                layerNum === 1
+                                  ? externalLocationLayerStats?.layer1
+                                  : externalLocationLayerStats?.layer2;
+                              const existingCount = stats?.count || 0;
+                              const existingWidthMm = Math.round(stats?.usedWidthMm || 0);
+                              const pendingBatchWidthMm =
+                                externalBatchInput.trim().length >= 8
+                                  ? getBatchWidthMm(cleanBarcode(externalBatchInput).toUpperCase())
+                                  : 0;
+                              const projectedWidthMm = Math.round(existingWidthMm + pendingBatchWidthMm);
+                              const isWidthOverflow = projectedWidthMm > 2000;
+
+                              return (
+                                <button
+                                  key={layerNum}
+                                  type="button"
+                                  disabled={isL2BlockedByEmptyL1}
+                                  onClick={() => {
+                                    if (isL2BlockedByEmptyL1) return;
+                                    setExternalLocationLayer(layerNum);
+                                    setExternalBatchError(null);
+                                    setExternalLocationLayerPrompt(null);
+                                  }}
+                                  className={`relative p-2.5 rounded-lg border-2 text-left transition-all ${
+                                    isL2BlockedByEmptyL1
+                                      ? "bg-slate-100/80 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 opacity-55 cursor-not-allowed"
+                                      : isSelected
+                                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 ring-2 ring-emerald-500/25 shadow-xs cursor-pointer active:scale-[0.98]"
+                                      : "bg-white dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] hover:border-cyan-400 dark:hover:border-cyan-500/70 cursor-pointer active:scale-[0.98]"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <span
+                                        className={`inline-flex flex-col gap-0.5 p-1 rounded border ${
+                                          isSelected
+                                            ? "border-emerald-500/50 bg-emerald-500/15"
+                                            : "border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`block w-3.5 h-1.5 rounded-[2px] ${
+                                            layerNum === 2
+                                              ? isL2BlockedByEmptyL1
+                                                ? "bg-rose-400/60"
+                                                : isSelected
+                                                ? "bg-emerald-500"
+                                                : "bg-cyan-500"
+                                              : "bg-slate-300 dark:bg-slate-600"
+                                          }`}
+                                        />
+                                        <span
+                                          className={`block w-3.5 h-1.5 rounded-[2px] ${
+                                            layerNum === 1
+                                              ? isSelected
+                                                ? "bg-emerald-500"
+                                                : "bg-cyan-500"
+                                              : "bg-slate-300 dark:bg-slate-600"
+                                          }`}
+                                        />
+                                      </span>
+                                      <div>
+                                        <div
+                                          className={`text-xs font-black leading-tight ${
+                                            isSelected
+                                              ? "text-emerald-700 dark:text-emerald-300"
+                                              : "text-slate-800 dark:text-slate-100"
+                                          }`}
+                                        >
+                                          {isThai ? `ชั้นที่ ${layerNum}` : `Layer ${layerNum}`}
+                                        </div>
+                                        <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                          {layerNum === 1
+                                            ? isThai
+                                              ? "ชั้นล่าง (L1)"
+                                              : "Bottom (L1)"
+                                            : isThai
+                                            ? "ชั้นบน (L2)"
+                                            : "Top (L2)"}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    {isL2BlockedByEmptyL1 ? (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/40 text-[9.5px] font-extrabold shrink-0">
+                                        {isThai ? "ห้ามวาง" : "Locked"}
+                                      </span>
+                                    ) : (
+                                      isSelected && (
+                                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white shrink-0">
+                                          <Check size={12} className="stroke-[3]" />
+                                        </span>
+                                      )
+                                    )}
+                                  </div>
+
+                                  <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 dark:border-[#1e3a5f] space-y-0.5">
+                                    {isL2BlockedByEmptyL1 ? (
+                                      <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                                        {isThai ? "ชั้นล่าง (L1) ยังว่าง — วาง L1 ก่อน" : "Layer 1 empty — place L1 first"}
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                                          {existingCount === 0
+                                            ? isThai
+                                              ? "ว่าง (0 แถบ)"
+                                              : "Empty (0)"
+                                            : isThai
+                                            ? `มีอยู่ ${existingCount} แถบ · ${existingWidthMm.toLocaleString()}/2,000 มม.`
+                                            : `${existingCount} coils · ${existingWidthMm.toLocaleString()}/2,000 mm`}
+                                        </div>
+                                        {isWidthOverflow && (
+                                          <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                            <AlertTriangle size={11} className="shrink-0" />
+                                            <span>
+                                              {isThai
+                                                ? `รวม ${projectedWidthMm.toLocaleString()} มม. (>2,000)`
+                                                : `Total ${projectedWidthMm.toLocaleString()} mm (>2,000)`}
+                                            </span>
+                                          </div>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. Batch Barcode Input */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label
+                    htmlFor="external-batch-barcode-input"
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                  >
                     {isThai ? (
                       <>
                         <span className="sm:hidden">สแกน Batch</span>
@@ -7341,6 +7736,7 @@ export function SlitFilmManagement({
                   </label>
                   <div className="relative flex items-center gap-2">
                     <input
+                      id="external-batch-barcode-input"
                       ref={externalBatchInputRef}
                       type="text"
                       value={externalBatchInput}
@@ -7350,12 +7746,19 @@ export function SlitFilmManagement({
                       }}
                       placeholder={isThai ? "เช่น 26SL00189A หรือ CH00227080..." : "e.g. 26SL00189A..."}
                       maxLength={12}
-                      className={`flex-1 min-w-0 px-3 font-mono tracking-wider ${FIORI_CONTROL_INPUT}`}
+                      className={`flex-1 min-w-0 min-h-[40px] sm:min-h-[36px] px-3 font-mono tracking-wider ${FIORI_CONTROL_INPUT}`}
                     />
                     <button
                       type="button"
-                      onClick={() => setIsExternalCameraActive((prev) => !prev)}
-                      className={isExternalCameraActive ? `${FIORI_BTN_DANGER_GHOST} min-h-[36px]` : `${FIORI_BTN_PRIMARY} min-h-[36px]`}
+                      onClick={() => {
+                        setIsExternalLocationCameraActive(false);
+                        setIsExternalCameraActive((prev) => !prev);
+                      }}
+                      className={
+                        isExternalCameraActive
+                          ? `${FIORI_BTN_DANGER_GHOST} min-h-[40px] sm:min-h-[36px]`
+                          : `${FIORI_BTN_PRIMARY} min-h-[40px] sm:min-h-[36px]`
+                      }
                     >
                       <Camera size={14} className="shrink-0" />
                       <span>
@@ -7405,7 +7808,7 @@ export function SlitFilmManagement({
                 {/* Submit button */}
                 <button
                   type="submit"
-                  className={`w-full min-h-[38px] ${FIORI_BTN_PRIMARY}`}
+                  className={`w-full min-h-[40px] sm:min-h-[38px] ${FIORI_BTN_PRIMARY}`}
                 >
                   <Truck size={15} />
                   <span>{isThai ? "บันทึกรับเข้าภายนอก" : "Confirm External Inbound"}</span>
@@ -7432,14 +7835,14 @@ export function SlitFilmManagement({
                 </span>
               </span>
 
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline text-[11px] font-mono text-slate-400">
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="text-[11px] font-mono text-slate-400">
                   {isThai ? `${outboundMachines.length} เครื่อง` : `${outboundMachines.length} Machines`}
                 </span>
                 <button
                   type="button"
                   onClick={handleOpenAddOutboundMachine}
-                  className={`hidden sm:inline-flex ${FIORI_BTN_PRIMARY}`}
+                  className={FIORI_BTN_PRIMARY}
                 >
                   <Plus size={14} />
                   <span>{isThai ? "เพิ่มเครื่องใหม่" : "Add Machine"}</span>
@@ -7447,7 +7850,13 @@ export function SlitFilmManagement({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div
+              className={
+                availableCategories.length <= 4
+                  ? "grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap"
+                  : "flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 sm:flex-wrap"
+              }
+            >
               {availableCategories.map((cat) => {
                 const isActive = activeCategory === cat.key;
                 const catCount = outboundMachines.filter((m) => m.type === cat.key).length;
@@ -7461,10 +7870,10 @@ export function SlitFilmManagement({
                       const firstM = outboundMachines.find((m) => m.type === cat.key);
                       if (firstM) setSelectedOutboundMachine(firstM.id);
                     }}
-                    className={isActive ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                    className={`${isActive ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !px-1.5 sm:!px-3 min-w-0 w-full sm:w-auto min-h-[38px] sm:min-h-[32px] !gap-1 sm:!gap-1.5`}
                   >
-                    <span>{isThai ? cat.labelTh : cat.labelEn}</span>
-                    <span className={`px-1.5 py-0.5 rounded-[3px] text-[11px] font-mono font-bold leading-none ${isActive ? "bg-white/20 text-white" : "bg-[#edf7fb] dark:bg-slate-800 text-[#075985] dark:text-[#38bdf8]"}`}>
+                    <span className="truncate">{isThai ? cat.labelTh : cat.labelEn}</span>
+                    <span className={`px-1 sm:px-1.5 py-0.5 rounded-[3px] text-[10.5px] sm:text-[11px] font-mono font-bold leading-none shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-[#edf7fb] dark:bg-slate-800 text-[#075985] dark:text-[#38bdf8]"}`}>
                       {catCount}
                     </span>
                   </button>
@@ -7622,14 +8031,14 @@ export function SlitFilmManagement({
                         setNewOutboundMachineCode(getSuggestedNextOutboundMachine(nextCat, outboundMachines));
                         if (addOutboundMachineError) setAddOutboundMachineError(null);
                       }}
-                      placeholder={isThai ? "พิมพ์หรือเลือกกลุ่มเครื่องจักร (เช่น TM, CF, มินิ, ตัวซีมีขอบ, ST...)" : "Type or select category (e.g. TM, CF, Mini, Lip Channel, ST...)"}
+                      placeholder={isThai ? "พิมพ์หรือเลือกกลุ่มเครื่องจักร (เช่น TM, CF, มินิ, ZF, ST...)" : "Type or select category (e.g. TM, CF, Mini, ZF, ST...)"}
                       className={`w-full px-3 font-sans ${FIORI_CONTROL_INPUT}`}
                     />
                     <datalist id="outbound-machine-category-list">
                       <option value="TM - ผลิตท่อ (Pipe Mill)">TM - ผลิตท่อ (Pipe Mill)</option>
                       <option value="CF - ตัวซี (C-Channel)">CF - ตัวซี (C-Channel)</option>
                       <option value="มินิ - Mini Line (ML)">มินิ - Mini Line (ML)</option>
-                      <option value="ตัวซีมีขอบ - Lip Channel (ZF)">ตัวซีมีขอบ - Lip Channel (ZF)</option>
+                      <option value="ZF - Lip Channel">ZF - Lip Channel</option>
                       {availableCategories.map((cat) => (
                         <option key={cat.key} value={cat.labelTh}>
                           {cat.labelTh} ({cat.labelEn})
@@ -7700,13 +8109,13 @@ export function SlitFilmManagement({
                 </div>
               </div>
 
-              {/* Action buttons - SAP Fiori */}
-              <div className="flex items-center gap-2 w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/60 justify-end">
+              {/* Action buttons - SAP Fiori (Office Desktop Only; hidden on mobile floor view) */}
+              <div className="hidden sm:flex items-center gap-2 w-auto justify-end">
                 {/* Emergency Pre-Staging Button */}
                 <button
                   type="button"
                   onClick={handleOpenEmergencyModal}
-                  className={`flex-1 sm:flex-none ${FIORI_BTN_DANGER}`}
+                  className={FIORI_BTN_DANGER}
                   title={isThai ? "ย้ายเหล็กสลิตไปวางรอหน้าเครื่องแบบฉุกเฉิน (ยังไม่มีเลขที่ใบสั่ง)" : "Emergency Staging to Machine"}
                 >
                   <Zap size={14} className="text-yellow-300 shrink-0" />
@@ -7720,7 +8129,7 @@ export function SlitFilmManagement({
                     setImportMachineId(selectedOutboundMachine);
                     setIsImportModalOpen(true);
                   }}
-                  className={`flex-1 sm:flex-none ${FIORI_BTN_PRIMARY}`}
+                  className={FIORI_BTN_PRIMARY}
                 >
                   <Plus size={14} className="shrink-0" />
                   <span>{isThai ? "นำเข้าใบเบิก" : "Import Pick List"}</span>
@@ -8148,7 +8557,12 @@ export function SlitFilmManagement({
               </div>
             ) : (
               <div className="p-6 text-center text-slate-400 text-xs">
-                {isThai ? "ยังไม่มีใบสั่งเบิกในเครื่องจักรนี้ กรุณากดปุ่ม '+ นำเข้าใบเบิกเพิ่ม' ด้านบนเพื่อเริ่มต้น" : "No pick list orders for this machine. Click '+ Import Pick List' above."}
+                <span className="sm:hidden">
+                  {isThai ? "ยังไม่มีใบสั่งเบิกในเครื่องจักรนี้" : "No pick list orders for this machine."}
+                </span>
+                <span className="hidden sm:inline">
+                  {isThai ? "ยังไม่มีใบสั่งเบิกในเครื่องจักรนี้ กรุณากดปุ่ม '+ นำเข้าใบเบิกเพิ่ม' ด้านบนเพื่อเริ่มต้น" : "No pick list orders for this machine. Click '+ Import Pick List' above."}
+                </span>
               </div>
             )}
           </div>
@@ -8174,7 +8588,13 @@ export function SlitFilmManagement({
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div
+              className={
+                availableCategories.length <= 4
+                  ? "grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap"
+                  : "flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 sm:flex-wrap"
+              }
+            >
               {availableCategories.map((cat) => {
                 const isActive = activeCategory === cat.key;
                 const catCount = outboundMachines.filter((m) => m.type === cat.key).length;
@@ -8187,10 +8607,10 @@ export function SlitFilmManagement({
                       const firstM = outboundMachines.find((m) => m.type === cat.key);
                       if (firstM) setSelectedOutboundMachine(firstM.id);
                     }}
-                    className={isActive ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                    className={`${isActive ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !px-1.5 sm:!px-3 min-w-0 w-full sm:w-auto min-h-[38px] sm:min-h-[32px] !gap-1 sm:!gap-1.5`}
                   >
-                    <span>{isThai ? cat.labelTh : cat.labelEn}</span>
-                    <span className={`px-1.5 py-0.5 rounded-[3px] text-[11px] font-mono font-bold leading-none ${isActive ? "bg-white/20 text-white" : "bg-[#edf7fb] dark:bg-slate-800 text-[#075985] dark:text-[#38bdf8]"}`}>
+                    <span className="truncate">{isThai ? cat.labelTh : cat.labelEn}</span>
+                    <span className={`px-1 sm:px-1.5 py-0.5 rounded-[3px] text-[10.5px] sm:text-[11px] font-mono font-bold leading-none shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-[#edf7fb] dark:bg-slate-800 text-[#075985] dark:text-[#38bdf8]"}`}>
                       {catCount}
                     </span>
                   </button>
@@ -10040,9 +10460,9 @@ export function SlitFilmManagement({
         const relocatePanelHeaderClass =
           "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
         const relocateInputClass =
-          "h-[32px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-mono font-semibold text-[#1d2d3e] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+          "h-[38px] sm:h-[32px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-mono font-semibold text-[#1d2d3e] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
         const relocateBtnBase =
-          "inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+          "inline-flex h-[38px] sm:h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
         const relocateBtnSecondary = `${relocateBtnBase} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
         const relocateBtnPrimary = `${relocateBtnBase} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
         const relocateBtnSuccess = `${relocateBtnBase} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
@@ -10052,88 +10472,24 @@ export function SlitFilmManagement({
 
         return (
           <div className="flex flex-col space-y-3 animate-fade-in text-[#1d2d3e] dark:text-slate-100">
-            {/* SAP Fiori Unified 4-Column KPI Summary Strip (matches TransportOperations) */}
-            <div className={relocatePanelClass}>
-              <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
-                {/* KPI 1: Batches Queued */}
-                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
-                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-                    {isThai ? "รายการรอย้าย Layout" : "Batches Queued"}
-                  </span>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
-                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
-                      {relocateBatchList.length}
-                    </span>
-                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
-                      {isThai ? "รายการ" : "items"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* KPI 2: Total Weight */}
-                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
-                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-                    {isThai ? "น้ำหนักรวมที่จะย้าย" : "Total Weight"}
-                  </span>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
-                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
-                      {relocateTotalWeightKg.toLocaleString()}
-                    </span>
-                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
-                      {isThai ? "กก." : "kg"}
-                      <span className="hidden sm:inline font-mono tabular-nums">
-                        {" "}({(relocateTotalWeightKg / 1000).toFixed(2)} {isThai ? "ตัน" : "T"})
-                      </span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* KPI 3: Source Layouts */}
-                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
-                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-                    {isThai ? "Layout ต้นทาง" : "Source Layouts"}
-                  </span>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
-                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#b45309] tabular-nums dark:text-amber-400 shrink-0">
-                      {relocateUniqueSources.length}
-                    </span>
-                    <span className="truncate text-[11.5px] font-mono font-medium text-[#6a6d70] dark:text-slate-400">
-                      {relocateUniqueSources.length > 0
-                        ? relocateUniqueSources.slice(0, 2).join(", ") + (relocateUniqueSources.length > 2 ? "…" : "")
-                        : isThai ? "ตำแหน่ง" : "locations"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* KPI 4: Destination Layout */}
-                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
-                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-                    {isThai ? "Layout ปลายทาง" : "Destination Layout"}
-                  </span>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
-                    <span
-                      className={`truncate font-mono text-[16px] sm:text-[17px] font-bold leading-tight ${
-                        relocateDestinationEval?.selectedLayerEval &&
-                        !relocateDestinationEval.selectedLayerEval.canSelect
-                          ? "text-[#bb0000] dark:text-rose-400"
-                          : resolvedDestinationDisplay
-                          ? "text-[#107e3e] dark:text-emerald-400"
-                          : "text-[#8c96a0] dark:text-slate-500"
-                      }`}
-                    >
-                      {resolvedDestinationDisplay || (isThai ? "ยังไม่ระบุ" : "Not set")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Top-Most Primary Camera Viewfinder for Batch or Destination Layout (1D Barcode Only) */}
+            {/* Top-Most Primary Camera Viewfinder for Batch or Destination Layout */}
             {relocateCameraTarget !== null && (
-              <div className="w-full max-w-md mx-auto">
+              <div
+                ref={relocateCameraBoxRef}
+                className="w-full max-w-md mx-auto rounded-xl bg-white dark:bg-[#0c1930] border border-cyan-300 dark:border-[#1e3a5f] p-2 shadow-sm"
+              >
                 <CameraBarcodeScanner
                   isThai={isThai}
-                  barcodeOnly
+                  barcodeOnly={relocateCameraTarget === "batch"}
+                  placeholderText={
+                    relocateCameraTarget === "batch"
+                      ? isThai
+                        ? "เล็งกล้องไปที่บาร์โค้ด Batch 10 หลัก (1D)"
+                        : "Aim at 10-digit Batch 1D barcode"
+                      : isThai
+                      ? "เล็งกล้องไปที่บาร์โค้ด Location ปลายทาง"
+                      : "Aim at Destination Location barcode"
+                  }
                   onScan={(decoded) => {
                     if (relocateCameraTarget === "batch") {
                       const cleaned = cleanBarcode(decoded);
