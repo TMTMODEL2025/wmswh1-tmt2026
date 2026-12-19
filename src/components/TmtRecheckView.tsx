@@ -754,46 +754,47 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
       {/* ============================================================================ */}
       {/* Header Bar & Tab Switcher (SAP Fiori Style) */}
       {/* ============================================================================ */}
-      <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-xs transition-colors">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[4px] bg-[#edf7fb] dark:bg-[#0c2340] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
-              <ShieldCheck size={18} />
+      <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] px-2.5 py-2 sm:px-4 sm:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-[4px] bg-[#edf7fb] dark:bg-[#0c2340] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
+              <ShieldCheck size={15} className="sm:hidden" />
+              <ShieldCheck size={18} className="hidden sm:inline" />
             </div>
-            <h2 className="text-[16px] font-bold text-[#1d2d3e] dark:text-white tracking-tight">
+            <h2 className="text-[13.5px] sm:text-[16px] font-bold text-[#1d2d3e] dark:text-white tracking-tight">
               TMT Recheck
             </h2>
           </div>
 
           {/* 3 Main Tabs (SAP Fiori Segmented Control) */}
-          <div className="grid grid-cols-3 gap-1 bg-[#f5f7fa] dark:bg-[#0c1930] p-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] w-full sm:w-auto">
+          <div className="grid grid-cols-3 gap-0.5 sm:gap-1 bg-[#f1f5f9] dark:bg-[#091428] p-0.5 sm:p-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab("officer")}
-              className={`min-h-[34px] px-2 sm:px-3.5 py-1.5 !text-[12.5px] sm:!text-[13.5px] font-semibold rounded-[4px] transition-colors flex items-center justify-center gap-1.5 min-w-0 cursor-pointer ${
+              className={`h-[26px] sm:min-h-[32px] px-1.5 sm:px-3 !text-[11px] sm:!text-[13px] font-semibold rounded-[3px] sm:rounded-[4px] transition-colors flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 cursor-pointer ${
                 activeTab === "officer"
                   ? "bg-[#087eaf] text-white shadow-xs"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
+                  : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#152b4f]"
               }`}
             >
-              <FileSpreadsheet size={15} className="shrink-0" />
+              <FileSpreadsheet size={12} className="shrink-0 sm:w-[14px] sm:h-[14px]" />
               <span className="truncate">1. ออฟฟิศ</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("inspector")}
-              className={`min-h-[34px] px-2 sm:px-3.5 py-1.5 !text-[12.5px] sm:!text-[13.5px] font-semibold rounded-[4px] transition-colors flex items-center justify-center gap-1.5 min-w-0 cursor-pointer ${
+              className={`h-[26px] sm:min-h-[32px] px-1.5 sm:px-3 !text-[11px] sm:!text-[13px] font-semibold rounded-[3px] sm:rounded-[4px] transition-colors flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 cursor-pointer ${
                 activeTab === "inspector"
                   ? "bg-[#087eaf] text-white shadow-xs"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
+                  : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#152b4f]"
               }`}
             >
-              <Truck size={15} className="shrink-0" />
+              <Truck size={12} className="shrink-0 sm:w-[14px] sm:h-[14px]" />
               <span className="truncate">2. หน้างาน</span>
               {activeVehicles.length > 0 && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-[4px] text-[11px] font-mono tabular-nums font-bold shrink-0 ${
+                  className={`px-1 py-0.25 rounded-[3px] text-[10px] sm:text-[11px] font-mono tabular-nums font-bold shrink-0 ${
                     activeTab === "inspector"
                       ? "bg-white/20 text-white"
                       : "bg-[#fef3c7] dark:bg-amber-900/50 text-[#b45309] dark:text-amber-300 border border-[#f59e0b]/40"
@@ -807,14 +808,15 @@ export function TmtRecheckView({ defaultTab = "officer" }: TmtRecheckViewProps) 
             <button
               type="button"
               onClick={() => setActiveTab("report")}
-              className={`min-h-[34px] px-2 sm:px-3.5 py-1.5 !text-[12.5px] sm:!text-[13.5px] font-semibold rounded-[4px] transition-colors flex items-center justify-center gap-1.5 min-w-0 cursor-pointer ${
+              className={`h-[26px] sm:min-h-[32px] px-1.5 sm:px-3 !text-[11px] sm:!text-[13px] font-semibold rounded-[3px] sm:rounded-[4px] transition-colors flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 cursor-pointer ${
                 activeTab === "report"
                   ? "bg-[#087eaf] text-white shadow-xs"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
+                  : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#152b4f]"
               }`}
             >
-              <FileText size={15} className="shrink-0" />
-              <span className="truncate">3. รายงานประจำวัน</span>
+              <FileText size={12} className="shrink-0 sm:w-[14px] sm:h-[14px]" />
+              <span className="sm:hidden truncate">3. รายงาน</span>
+              <span className="hidden sm:inline truncate">3. รายงานประจำวัน</span>
             </button>
           </div>
         </div>

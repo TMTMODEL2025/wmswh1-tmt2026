@@ -1102,20 +1102,57 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
   return (
     <div className="space-y-2.5">
+      {/* Top-Anchored Camera Barcode Scanner Overlay (Always pinned to top of screen when opened) */}
+      {showCameraScanner && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex justify-center items-start pt-2.5 sm:pt-5 px-2.5 sm:px-4 pb-6 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowCameraScanner(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col gap-1.5">
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-[8px] bg-[#0d1b33]/95 border border-[#1e3a5f] text-white shadow-sm">
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold">
+                <Camera size={13} className="text-[#38bdf8] shrink-0" />
+                <span>
+                  {isThai
+                    ? "สแกนบาร์โค้ด Batch / BAHCH HU"
+                    : "Scan Batch / BAHCH HU Barcode"}
+                </span>
+              </span>
+              <span className="text-[10px] font-mono text-amber-300/90">
+                {isThai ? "จ่ายออก RM" : "RM ISSUE"}
+              </span>
+            </div>
+            <CameraBarcodeScanner
+              onScan={handleCameraScan}
+              onClose={() => setShowCameraScanner(false)}
+              isThai={isThai}
+              compactTopLayout={true}
+            />
+          </div>
+        </div>
+      )}
+
       {/* =====================================================================
           SECTION 1: Scan & Issue Deduction Form
          ===================================================================== */}
       <div className={`${FIORI_PANEL} overflow-visible`}>
-        <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2 rounded-t-[6px]">
-          <div className="flex items-center gap-2">
-            <ArrowUpRight size={15} className="text-[#b45309] dark:text-amber-400" />
-            <div>
-              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
-                {isThai
-                  ? "จ่ายออกเหล็กแผ่น RM (สแกนและระบุจำนวนตัดสต๊อก)"
-                  : "RM Sheet Issue (Scan & Deduct Stock)"}
+        <div className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex items-center justify-between gap-2 rounded-t-[6px]">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <ArrowUpRight size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight truncate">
+                <span className="sm:hidden">{isThai ? "จ่ายออก RM" : "RM Issue"}</span>
+                <span className="hidden sm:inline">
+                  {isThai
+                    ? "จ่ายออกเหล็กแผ่น RM (สแกนและระบุจำนวนตัดสต๊อก)"
+                    : "RM Sheet Issue (Scan & Deduct Stock)"}
+                </span>
               </h3>
-              <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
+              <p className="hidden sm:block text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
                 {isThai
                   ? "สแกนบาร์โค้ด Batch หรือ BAHCH HU แล้วระบุจำนวนแผ่นที่จ่ายออก ระบบจะตัดยอดและน้ำหนักออกจากหน้าสต๊อกทันที"
                   : "Scan Batch or BAHCH HU barcode, specify issue quantity, and stock will be deducted automatically."}
@@ -1123,8 +1160,11 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
-            <span>
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[10.5px] sm:text-[11px] text-[#556b82] dark:text-slate-300 font-semibold tabular-nums whitespace-nowrap shrink-0">
+            <span className="sm:hidden">
+              {`Batch ${batchStockRows.length.toLocaleString()} · Bundle ${bundleStockRows.length.toLocaleString()}`}
+            </span>
+            <span className="hidden sm:inline">
               {isThai
                 ? `สต๊อกพร้อมจ่าย: Batch ${batchStockRows.length.toLocaleString()} • Bundle ${bundleStockRows.length.toLocaleString()}`
                 : `Available: Batch ${batchStockRows.length.toLocaleString()} • Bundle ${bundleStockRows.length.toLocaleString()}`}
@@ -1454,17 +1494,6 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
               </span>
             </button>
           </div>
-
-          {/* Optional Camera Scanner */}
-          {showCameraScanner && (
-            <div className="border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 bg-[#f8fafc] dark:bg-[#081326]">
-              <CameraBarcodeScanner
-                onScan={handleCameraScan}
-                onClose={() => setShowCameraScanner(false)}
-                isThai={isThai}
-              />
-            </div>
-          )}
 
           {/* Live Stock Lookup & 3-Card Deduction Preview */}
           {normalizedCode && (

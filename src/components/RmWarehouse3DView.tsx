@@ -594,8 +594,24 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
   const [showBuildingShell, setShowBuildingShell] = useState<boolean>(true);
   const [slotFilter, setSlotFilter] = useState<"ALL" | "OCCUPIED" | "OVER">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    () => typeof window !== "undefined" && window.innerWidth < 768
+  );
+  const [dockCollapsed, setDockCollapsed] = useState<boolean>(
+    () => typeof window !== "undefined" && window.innerWidth < 768
+  );
+
+  // Sync default collapsed state when crossing the mobile/desktop breakpoint
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const handleBreakpointChange = (e: MediaQueryListEvent) => {
+      setSidebarCollapsed(e.matches);
+      setDockCollapsed(e.matches);
+    };
+    mq.addEventListener("change", handleBreakpointChange);
+    return () => mq.removeEventListener("change", handleBreakpointChange);
+  }, []);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [relocateRecordId, setRelocateRecordId] = useState<string>("");
   const [isRelocating, setIsRelocating] = useState<boolean>(false);
@@ -2372,15 +2388,15 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           <button
             type="button"
             onClick={() => setSidebarCollapsed(false)}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-r-[6px] border border-l-0 border-[#b9c9d2] dark:border-[#1e3a5f] bg-white/95 dark:bg-[#111e38]/95 px-2.5 py-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] shadow-[0_2px_8px_rgba(15,23,42,0.14)] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] hover:border-[#087eaf] cursor-pointer transition-colors"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-r-[6px] border border-l-0 border-[#b9c9d2] dark:border-[#1e3a5f] bg-white/95 dark:bg-[#111e38]/95 px-2 py-1.5 sm:px-2.5 sm:py-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] shadow-[0_2px_8px_rgba(15,23,42,0.14)] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] hover:border-[#087eaf] cursor-pointer transition-colors"
             title={
               isThai
-                ? "แสดง Card รายละเอียดและแถบควบคุม 3D (H)"
-                : "Show Details & 3D Controls Sidebar (H)"
+                ? "เปิดแถบควบคุม 3D (H)"
+                : "Show 3D Controls (H)"
             }
           >
-            <PanelLeftOpen size={14} className="shrink-0" />
-            <span>{isThai ? "รายละเอียด / ควบคุม 3D" : "Details & 3D"}</span>
+            <PanelLeftOpen size={13} className="shrink-0" />
+            <span>{isThai ? "ควบคุม 3D" : "3D Controls"}</span>
             <span className="ml-0.5 font-mono text-[10px] text-[#556b82] dark:text-slate-300 tabular-nums">
               {stats.occupiedSlots}/{stats.totalSlots}
             </span>
@@ -2449,7 +2465,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                 }
               >
                 <PanelLeftClose size={11} className="shrink-0" />
-                <span>{isThai ? "ยุบซ่อน" : "Hide"}</span>
+                <span className="sm:hidden">{isThai ? "หุบ" : "Hide"}</span>
+                <span className="hidden sm:inline">{isThai ? "ยุบซ่อน" : "Hide"}</span>
               </button>
             </div>
             <div className="flex items-center justify-between gap-2 mt-0.5">
@@ -2531,7 +2548,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             onClick={() => setDockCollapsed((v) => !v)}
             className="w-full px-3 py-1.5 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer transition-colors"
           >
-            <span>{isThai ? "แถบควบคุม Layout 3D" : "3D Layout Controls"}</span>
+            <span>{isThai ? "ควบคุม 3D" : "3D Controls"}</span>
             {dockCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>
 

@@ -513,174 +513,274 @@ export function TmtRecheckDailyReport({
     setExpandedVehicleIds({});
   };
 
-  // SAP Fiori Design Tokens
+  // SAP Fiori Design Tokens (Compact Mobile Aligned with Transport Operations)
   const FIORI_BTN_BASE =
-    "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[7px] !text-[14px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex h-[28px] sm:h-[34px] items-center justify-center gap-1 sm:gap-[6px] rounded-[4px] border px-2 sm:px-[14px] !text-[11px] sm:!text-[13px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
   const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
   const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
   const FIORI_BTN_CRITICAL = `${FIORI_BTN_BASE} border-[#b45309] bg-[#b45309] text-white hover:bg-[#92400e] hover:border-[#92400e] dark:border-amber-600 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-700 dark:hover:border-amber-700`;
   const FIORI_BTN_LINE = `${FIORI_BTN_BASE} border-[#06C755] bg-[#06C755] text-white hover:bg-[#05b34c] hover:border-[#05b34c]`;
   const FIORI_BTN_COMPACT_SECONDARY =
-    "inline-flex min-h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1 !text-[12.5px] font-semibold text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer";
+    "inline-flex h-[24px] sm:h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 sm:px-2.5 !text-[10.5px] sm:!text-[12px] font-semibold text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer";
   const FIORI_BTN_COMPACT_CRITICAL =
-    "inline-flex min-h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#f59e0b]/70 bg-[#fffbeb] px-2.5 py-1 !text-[12.5px] font-semibold text-[#b45309] hover:bg-[#fef3c7] hover:border-[#d97706] dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer";
+    "inline-flex h-[24px] sm:h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#f59e0b]/70 bg-[#fffbeb] px-2 sm:px-2.5 !text-[10.5px] sm:!text-[12px] font-semibold text-[#b45309] hover:bg-[#fef3c7] hover:border-[#d97706] dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer";
   const FIORI_BTN_ICON_SECONDARY =
-    "inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] transition-colors cursor-pointer";
+    "inline-flex h-[28px] w-[28px] sm:h-[32px] sm:w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] transition-colors cursor-pointer";
   const FIORI_CONTROL_INPUT =
-    "!h-[36px] !min-h-[36px] !rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[14px] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+    "!h-[28px] !min-h-[28px] sm:!h-[34px] sm:!min-h-[34px] !rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] !text-[11.5px] sm:!text-[13px] font-medium text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 
   return (
-    <div className="space-y-3 w-full max-w-none">
-      {/* Executive Header Card (SAP Fiori) */}
-      <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-[16px] sm:text-[17px] font-bold text-[#1d2d3e] dark:text-white tracking-tight">
-                รายงานสรุป TMT Recheck ประจำวัน
-              </h3>
+    <div className="space-y-2.5 sm:space-y-3 w-full max-w-none">
+      {/* Executive Header Card + Unified 4-Column Divided KPI Strip (SAP Fiori — Aligned with Transport Operations) */}
+      <div className="overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]">
+        {/* Header Bar */}
+        <div className="border-b border-[#d9e0e5] bg-[#f7f9fb] px-2.5 py-2 sm:px-4 sm:py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13px] sm:text-[16px] font-bold text-[#1d2d3e] dark:text-white tracking-tight truncate">
+                  รายงานสรุป TMT Recheck ประจำวัน
+                </h3>
+                <span className="sm:hidden font-mono tabular-nums text-[10.5px] font-semibold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap shrink-0">
+                  {analytics.totalVehicles} คัน · {analytics.totalWeightTon} ตัน
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[12px] text-[#556b82] dark:text-slate-400">
+                <span className="hidden sm:inline">
+                  สรุปยอดตรวจปล่อยรถขึ้นสินค้าเข้ากลุ่ม LINE สำหรับผู้จัดการ
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="font-mono tabular-nums">
+                  ช่วงข้อมูล: {reportDateFilter ? formatThaiDateLabel(reportDateFilter) : "ทุกวันทั้งหมด"}
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline font-mono tabular-nums font-semibold text-[#075985] dark:text-[#38bdf8]">
+                  {analytics.totalVehicles} คัน · {analytics.totalWeightTon} ตัน
+                </span>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-slate-500 dark:text-slate-400">
-              <span>สรุปยอดตรวจปล่อยรถขึ้นสินค้าเข้ากลุ่ม LINE สำหรับผู้จัดการ</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                ช่วงข้อมูล: {reportDateFilter ? formatThaiDateLabel(reportDateFilter) : "ทุกวันทั้งหมด"}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums font-semibold text-[#075985] dark:text-[#38bdf8]">
-                {analytics.totalVehicles} คัน · {analytics.totalWeightTon} ตัน
-              </span>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenLineModal}
+                className={`${FIORI_BTN_LINE} w-full sm:w-auto`}
+              >
+                <MessageCircle size={13} className="shrink-0" />
+                <span className="sm:hidden">แชร์กลุ่ม LINE</span>
+                <span className="hidden sm:inline">แชร์เข้ากลุ่ม LINE</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportSummaryPng}
+                className={`${FIORI_BTN_SECONDARY} w-full sm:w-auto`}
+                title="บันทึกเป็นรูปภาพเพื่อส่งลงกลุ่ม LINE"
+              >
+                <Download size={13} className="shrink-0" />
+                <span className="sm:hidden">บันทึกรูป PNG</span>
+                <span className="hidden sm:inline">บันทึกรูปส่ง LINE</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenWeightTicket()}
+                className={FIORI_BTN_CRITICAL.replace("inline-flex", "hidden sm:inline-flex")}
+              >
+                <Scale size={14} className="shrink-0" />
+                <span>พิมพ์บัตรชั่ง</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className={FIORI_BTN_SECONDARY.replace("inline-flex", "hidden sm:inline-flex")}
+              >
+                <Printer size={14} className="shrink-0" />
+                <span>พิมพ์</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleOpenLineModal}
-              className={FIORI_BTN_LINE}
-            >
-              <MessageCircle size={15} />
-              <span>แชร์เข้ากลุ่ม LINE</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportSummaryPng}
-              className={FIORI_BTN_SECONDARY}
-              title="บันทึกเป็นรูปภาพเพื่อส่งลงกลุ่ม LINE"
-            >
-              <Download size={15} />
-              <span>บันทึกรูปส่ง LINE</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenWeightTicket()}
-              className={`hidden sm:inline-flex ${FIORI_BTN_CRITICAL}`}
-            >
-              <Scale size={15} />
-              <span>พิมพ์บัตรชั่ง</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className={`hidden sm:inline-flex ${FIORI_BTN_SECONDARY}`}
-            >
-              <Printer size={15} />
-              <span>พิมพ์</span>
-            </button>
-          </div>
+          {pngStatus && (
+            <div className="mt-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-[4px] bg-[#ecfdf5] border border-[#a7f3d0] text-[#107e3e] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200 text-[11px] sm:text-[12.5px] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2 size={14} className="shrink-0" />
+                {pngStatus}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPngStatus(null)}
+                aria-label="ปิดการแจ้งเตือน"
+                className="opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
         </div>
 
-        {pngStatus && (
-          <div className="mt-3 px-3 py-2 rounded-[4px] bg-[#ecfdf5] border border-[#a7f3d0] text-[#107e3e] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200 text-[13px] flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <CheckCircle2 size={15} />
-              {pngStatus}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPngStatus(null)}
-              aria-label="ปิดการแจ้งเตือน"
-              className="opacity-70 hover:opacity-100 cursor-pointer"
-            >
-              <X size={15} />
-            </button>
+        {/* Unified 4-Column Divided KPI Strip (2x2 Mobile / 4-Column Desktop — Aligned with Transport Operations) */}
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+          <div className="flex min-w-0 flex-col justify-center px-2.5 py-2 sm:px-4 sm:py-3">
+            <div className="truncate text-[10.5px] sm:text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">รถตรวจปล่อยแล้ว</span>
+              <span className="hidden sm:inline">รถที่ตรวจปล่อยแล้ว</span>
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] sm:text-[22px] font-bold leading-tight tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                {analytics.totalVehicles}
+              </span>
+              <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                คัน
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[10px] sm:text-[11px] text-[#556b82] dark:text-slate-400 font-mono tabular-nums">
+              {analytics.totalDoCount} DO · ลูกค้า {analytics.customers.length} ราย
+            </div>
           </div>
-        )}
+
+          <div className="flex min-w-0 flex-col justify-center px-2.5 py-2 sm:px-4 sm:py-3">
+            <div className="truncate text-[10.5px] sm:text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              น้ำหนักรวมสุทธิ
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] sm:text-[22px] font-bold leading-tight tabular-nums text-[#107e3e] dark:text-emerald-400">
+                {analytics.totalWeightTon}
+              </span>
+              <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                ตัน
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[10px] sm:text-[11px] text-[#556b82] dark:text-slate-400 font-mono tabular-nums">
+              {analytics.totalWeightKg.toLocaleString()} กก.
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col justify-center px-2.5 py-2 sm:px-4 sm:py-3">
+            <div className="truncate text-[10.5px] sm:text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">แถบสแกน / รูป</span>
+              <span className="hidden sm:inline">ปริมาณแถบ / รูปหลักฐาน</span>
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] sm:text-[22px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-white">
+                {analytics.totalScannedCoils}
+              </span>
+              <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                แถบ
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[10px] sm:text-[11px] text-[#556b82] dark:text-slate-400 font-mono tabular-nums">
+              {analytics.totalItems} รายการ · {analytics.totalPhotos} รูป
+            </div>
+          </div>
+
+          <div
+            className={`flex min-w-0 flex-col justify-center px-2.5 py-2 sm:px-4 sm:py-3 ${
+              activeVehicles.length > 0 ? "bg-[#fffbeb]/70 dark:bg-amber-950/20" : ""
+            }`}
+          >
+            <div className="truncate text-[10.5px] sm:text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">คิวรอตรวจหน้างาน</span>
+              <span className="hidden sm:inline">คิวรอตรวจคงเหลือ (หน้างาน)</span>
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span
+                className={`font-mono text-[18px] sm:text-[22px] font-bold leading-tight tabular-nums ${
+                  activeVehicles.length > 0
+                    ? "text-[#b45309] dark:text-amber-400"
+                    : "text-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {activeVehicles.length}
+              </span>
+              <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                คัน
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[10px] sm:text-[11px] text-[#556b82] dark:text-slate-400 font-mono tabular-nums">
+              ค้างคิว {analytics.pendingWeightKg.toLocaleString()} กก.
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Filter Bar (SAP Fiori 36px / 14px / rounded-[4px]) */}
-      <div className="bg-[#f5f8fa] dark:bg-[#0c1930] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[210px]">
+      {/* Filter Bar (Compact Mobile 3-Row Grid / Desktop Inline Row — SAP Fiori) */}
+      <div className="bg-[#fbfcfd] dark:bg-[#0e1a30] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] px-2.5 py-2 sm:px-4 sm:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2 flex-1">
+          {/* Search Input */}
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={15}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              size={13}
             />
             <input
               type="text"
               value={reportSearchQuery}
               onChange={(e) => setReportSearchQuery(e.target.value)}
-              placeholder="ค้นหาทะเบียนรถ, ชื่อลูกค้า, DO, SO หรือ Batch..."
-              className={`${FIORI_CONTROL_INPUT} w-full pl-9 pr-3`}
+              placeholder="ค้นหาทะเบียนรถ, ลูกค้า, DO, SO, Batch..."
+              className={`${FIORI_CONTROL_INPUT} w-full !pl-8 pr-2.5`}
             />
           </div>
 
-          <div className="inline-flex items-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] p-0.5 shrink-0 h-[36px]">
-            <button
-              type="button"
-              onClick={() => setReportDateFilter(todayYmd)}
-              className={`h-full px-3 rounded-[3px] !text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                reportDateFilter === todayYmd
-                  ? "bg-[#087eaf] text-white"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
-              }`}
-            >
-              วันนี้
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportDateFilter(yesterdayYmd)}
-              className={`h-full px-3 rounded-[3px] !text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                reportDateFilter === yesterdayYmd
-                  ? "bg-[#087eaf] text-white"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
-              }`}
-            >
-              เมื่อวาน
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportDateFilter("")}
-              className={`h-full px-3 rounded-[3px] !text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                reportDateFilter === ""
-                  ? "bg-[#087eaf] text-white"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
-              }`}
-            >
-              ทั้งหมด
-            </button>
-          </div>
+          {/* Date Quick Switcher + Date Picker (Side-by-Side Single Row on Mobile) */}
+          <div className="flex items-center gap-1.5 w-full sm:contents">
+            <div className="inline-flex items-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5 shrink-0 h-[28px] sm:h-[34px]">
+              <button
+                type="button"
+                onClick={() => setReportDateFilter(todayYmd)}
+                className={`h-full px-2 sm:px-3 rounded-[3px] !text-[10.5px] sm:!text-[12.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  reportDateFilter === todayYmd
+                    ? "bg-[#087eaf] text-white shadow-xs"
+                    : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
+                }`}
+              >
+                วันนี้
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportDateFilter(yesterdayYmd)}
+                className={`h-full px-2 sm:px-3 rounded-[3px] !text-[10.5px] sm:!text-[12.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  reportDateFilter === yesterdayYmd
+                    ? "bg-[#087eaf] text-white shadow-xs"
+                    : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
+                }`}
+              >
+                เมื่อวาน
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportDateFilter("")}
+                className={`h-full px-2 sm:px-3 rounded-[3px] !text-[10.5px] sm:!text-[12.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  reportDateFilter === ""
+                    ? "bg-[#087eaf] text-white shadow-xs"
+                    : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
+                }`}
+              >
+                ทั้งหมด
+              </button>
+            </div>
 
-          <input
-            type="date"
-            value={reportDateFilter}
-            onChange={(e) => setReportDateFilter(e.target.value)}
-            className={`${FIORI_CONTROL_INPUT} px-2.5 dark:[color-scheme:dark]`}
-          />
+            <input
+              type="date"
+              value={reportDateFilter}
+              onChange={(e) => setReportDateFilter(e.target.value)}
+              aria-label="เลือกวันที่รายงาน"
+              className={`${FIORI_CONTROL_INPUT} flex-1 min-w-0 sm:flex-none px-2 sm:px-2.5 font-mono tabular-nums dark:[color-scheme:dark]`}
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <div className="inline-flex items-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] p-0.5 h-[36px]">
+        {/* View Toggle + Expand/Collapse (Single Row on Mobile) */}
+        <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+          <div className="grid grid-cols-2 sm:inline-flex flex-1 sm:flex-none items-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5 h-[28px] sm:h-[34px]">
             <button
               type="button"
               onClick={() => setSectionView("executive")}
-              className={`h-full px-3 rounded-[3px] !text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`h-full px-2 sm:px-3 rounded-[3px] !text-[10.5px] sm:!text-[12.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 sectionView === "executive"
-                  ? "bg-[#087eaf] text-white"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
+                  ? "bg-[#087eaf] text-white shadow-xs"
+                  : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
               }`}
             >
               สรุปผู้จัดการ
@@ -688,119 +788,63 @@ export function TmtRecheckDailyReport({
             <button
               type="button"
               onClick={() => setSectionView("details")}
-              className={`h-full px-3 rounded-[3px] !text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`h-full px-2 sm:px-3 rounded-[3px] !text-[10.5px] sm:!text-[12.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 sectionView === "details"
-                  ? "bg-[#087eaf] text-white"
-                  : "text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]"
+                  ? "bg-[#087eaf] text-white shadow-xs"
+                  : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
               }`}
             >
-              รายละเอียดราย Batch
+              <span className="sm:hidden">ราย Batch</span>
+              <span className="hidden sm:inline">รายละเอียดราย Batch</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={expandAllVehicles}
-            className={`${FIORI_BTN_SECONDARY} h-[36px] px-3 !text-[13px]`}
-          >
-            <ChevronDown size={14} />
-            <span>ขยายทั้งหมด</span>
-          </button>
-          <button
-            type="button"
-            onClick={collapseAllVehicles}
-            className={`${FIORI_BTN_SECONDARY} h-[36px] px-3 !text-[13px]`}
-          >
-            <ChevronUp size={14} />
-            <span>ย่อทั้งหมด</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 4-Column Executive KPI Strip (SAP Fiori Cards) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
-          <div className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-            รถที่ตรวจปล่อยแล้ว
-          </div>
-          <div className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
-            {analytics.totalVehicles}{" "}
-            <span className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">คัน</span>
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {analytics.totalDoCount} DO · ลูกค้า {analytics.customers.length} ราย
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
-          <div className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-            น้ำหนักรวมสุทธิ
-          </div>
-          <div className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
-            {analytics.totalWeightTon}{" "}
-            <span className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">ตัน</span>
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {analytics.totalWeightKg.toLocaleString()} กก.
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
-          <div className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-            ปริมาณแถบ / รูปหลักฐาน
-          </div>
-          <div className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#1d2d3e] dark:text-white">
-            {analytics.totalScannedCoils}{" "}
-            <span className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-              แถบสแกน
-            </span>
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            รวม {analytics.totalItems} รายการ · รูป {analytics.totalPhotos} รูป
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-3.5 sm:p-4 shadow-xs">
-          <div className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-            คิวรอตรวจคงเหลือ (หน้างาน)
-          </div>
-          <div
-            className={`mt-1 text-2xl font-extrabold font-mono tabular-nums ${
-              activeVehicles.length > 0
-                ? "text-[#b45309] dark:text-amber-400"
-                : "text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {activeVehicles.length}{" "}
-            <span className="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">คัน</span>
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            น้ำหนักค้างคิว {analytics.pendingWeightKg.toLocaleString()} กก.
+          <div className="inline-flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={expandAllVehicles}
+              className={`${FIORI_BTN_SECONDARY} !px-2 sm:!px-3`}
+              title="ขยายทั้งหมด"
+            >
+              <ChevronDown size={13} />
+              <span className="sm:hidden">ขยาย</span>
+              <span className="hidden sm:inline">ขยายทั้งหมด</span>
+            </button>
+            <button
+              type="button"
+              onClick={collapseAllVehicles}
+              className={`${FIORI_BTN_SECONDARY} !px-2 sm:!px-3`}
+              title="ย่อทั้งหมด"
+            >
+              <ChevronUp size={13} />
+              <span className="sm:hidden">ย่อ</span>
+              <span className="hidden sm:inline">ย่อทั้งหมด</span>
+            </button>
           </div>
         </div>
       </div>
 
       {/* Executive Summary Tables (2-Column Balanced Split) */}
       {sectionView === "executive" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
           {/* Left: Manager Dispatch Summary Table */}
-          <div className="lg:col-span-7 bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-xs">
-            <div className="bg-[#f5f8fa] dark:bg-[#0c1930] px-4 py-2.5 border-b border-[#d9e2e8] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                <h4 className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
-                  สรุปรถที่ตรวจสอบเสร็จสิ้น ({filteredCompletedReports.length} คัน)
+          <div className="lg:col-span-7 bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="bg-[#f7f9fb] dark:bg-[#0d1b33] px-2.5 py-2 sm:px-4 sm:py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <FileSpreadsheet size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                <h4 className="text-[12px] sm:text-[14px] font-bold text-[#1d2d3e] dark:text-white truncate">
+                  สรุปรถที่ตรวจเสร็จสิ้น ({filteredCompletedReports.length} คัน)
                 </h4>
               </div>
-              <span className="text-[12px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <span className="text-[10.5px] sm:text-[12px] text-[#556b82] dark:text-slate-400 font-mono tabular-nums whitespace-nowrap shrink-0">
                 {reportDateFilter ? formatThaiDateLabel(reportDateFilter) : "ทุกวัน"}
               </span>
             </div>
 
             {filteredCompletedReports.length === 0 ? (
-              <div className="p-8 text-center space-y-2.5">
-                <FileText size={32} className="mx-auto text-slate-400 dark:text-slate-600" />
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+              <div className="p-5 sm:p-8 text-center space-y-2">
+                <FileText size={26} className="mx-auto text-slate-400 dark:text-slate-600" />
+                <p className="text-[11.5px] sm:text-[13px] text-slate-500 dark:text-slate-400">
                   ไม่พบรถที่ตรวจขึ้นสินค้าเสร็จสิ้นในช่วงที่เลือก
                 </p>
                 {reportDateFilter !== "" && completedReports.length > 0 && (
@@ -815,20 +859,20 @@ export function TmtRecheckDailyReport({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-[13px] text-left border-collapse">
+                <table className="w-full text-[11px] sm:text-[12.5px] text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#f5f8fa] dark:bg-[#0c1930] text-[#475569] dark:text-slate-300 font-semibold text-[12px] border-b border-[#d9e2e8] dark:border-[#1e3a5f] whitespace-nowrap">
-                      <th className="py-2.5 px-3 text-center">#</th>
-                      <th className="py-2.5 px-3">ทะเบียนรถ</th>
-                      <th className="py-2.5 px-3">ลูกค้า</th>
-                      <th className="py-2.5 px-3">DO</th>
-                      <th className="py-2.5 px-3 text-center">รายการ</th>
-                      <th className="py-2.5 px-3 text-right">น้ำหนัก (กก.)</th>
-                      <th className="py-2.5 px-3 text-center">เวลาเสร็จ</th>
-                      <th className="py-2.5 px-3 text-right">หลักฐาน</th>
+                    <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] text-[#4a5568] dark:text-slate-300 font-bold text-[10.5px] sm:text-[11.5px] border-b border-[#d9e0e5] dark:border-[#1e3a5f] whitespace-nowrap">
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center">#</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3">ทะเบียนรถ</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3">ลูกค้า</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3">DO</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center">รายการ</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right">น้ำหนัก (กก.)</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center">เวลาเสร็จ</th>
+                      <th className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right">หลักฐาน</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5edf2] dark:divide-[#1e3a5f]/70">
+                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70">
                     {filteredCompletedReports.map((v, idx) => {
                       const scanned = v.items.filter((i) => i.requiresScan && i.scanned).length;
                       return (
@@ -838,30 +882,30 @@ export function TmtRecheckDailyReport({
                             setSectionView("details");
                             setExpandedVehicleIds((prev) => ({ ...prev, [v.vehicleId]: true }));
                           }}
-                          className="hover:bg-[#f5f8fa] dark:hover:bg-[#0d1f3c] transition-colors cursor-pointer"
+                          className="hover:bg-[#f5f8fa] dark:hover:bg-[#152645]/70 transition-colors cursor-pointer"
                         >
-                          <td className="py-2.5 px-3 text-center font-mono tabular-nums text-slate-400">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center font-mono tabular-nums text-slate-400">
                             {idx + 1}
                           </td>
-                          <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                             {v.vehicleId}
                           </td>
-                          <td className="py-2.5 px-3 font-medium text-[#1d2d3e] dark:text-slate-100 max-w-[180px] truncate">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 font-medium text-[#1d2d3e] dark:text-slate-100 max-w-[140px] sm:max-w-[180px] truncate">
                             {v.customerNames.join(", ") || "-"}
                           </td>
-                          <td className="py-2.5 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
                             {v.doNumbers.join(", ") || "-"}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
                             {scanned > 0 ? `${scanned} แถบ` : `${v.items.length} รายการ`}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-[#1d2d3e] dark:text-white whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right font-mono tabular-nums font-bold text-[#1d2d3e] dark:text-white whitespace-nowrap">
                             {v.totalGrossWeight.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {formatTimeHm(v.completedAt)}
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right whitespace-nowrap">
                             {v.photos.length > 0 && (
                               <button
                                 type="button"
@@ -871,7 +915,7 @@ export function TmtRecheckDailyReport({
                                 }}
                                 className={FIORI_BTN_COMPACT_SECONDARY}
                               >
-                                <ImageIcon size={13} />
+                                <ImageIcon size={12} />
                                 <span>{v.photos.length} รูป</span>
                               </button>
                             )}
@@ -881,17 +925,17 @@ export function TmtRecheckDailyReport({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-[#f5f8fa] dark:bg-[#0c1930] font-bold border-t border-[#d9e2e8] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-white">
-                      <td colSpan={4} className="py-2.5 px-3">
+                    <tr className="bg-[#f7f9fb] dark:bg-[#0d1b33] font-bold border-t border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-white">
+                      <td colSpan={4} className="py-1.5 px-2 sm:py-2.5 sm:px-3">
                         รวมทั้งหมด ({analytics.totalVehicles} คัน)
                       </td>
-                      <td className="py-2.5 px-3 text-center font-mono tabular-nums">
+                      <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-center font-mono tabular-nums">
                         {analytics.totalItems} รายการ
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
+                      <td className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
                         {analytics.totalWeightKg.toLocaleString()} กก.
                       </td>
-                      <td colSpan={2} className="py-2.5 px-3 text-right font-mono tabular-nums text-[12px] text-slate-500 dark:text-slate-400">
+                      <td colSpan={2} className="py-1.5 px-2 sm:py-2.5 sm:px-3 text-right font-mono tabular-nums text-[10.5px] sm:text-[12px] text-slate-500 dark:text-slate-400">
                         ({analytics.totalWeightTon} ตัน)
                       </td>
                     </tr>
@@ -902,33 +946,33 @@ export function TmtRecheckDailyReport({
           </div>
 
           {/* Right: Customer Breakdown & Pending Queue */}
-          <div className="lg:col-span-5 space-y-3.5">
+          <div className="lg:col-span-5 space-y-2.5 sm:space-y-3.5">
             {/* Customer Summary Card */}
-            <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-xs">
-              <div className="bg-[#f5f8fa] dark:bg-[#0c1930] px-4 py-2.5 border-b border-[#d9e2e8] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Building2 size={16} className="text-[#107e3e] dark:text-emerald-400" />
-                  <h4 className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
+            <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="bg-[#f7f9fb] dark:bg-[#0d1b33] px-2.5 py-2 sm:px-4 sm:py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <Building2 size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+                  <h4 className="text-[12px] sm:text-[14px] font-bold text-[#1d2d3e] dark:text-white truncate">
                     สรุปยอดส่งแยกลูกค้า ({analytics.customers.length} ราย)
                   </h4>
                 </div>
               </div>
 
-              <div className="p-4">
+              <div className="p-2.5 sm:p-4">
                 {analytics.customers.length === 0 ? (
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400 py-3 text-center">
+                  <p className="text-[11.5px] sm:text-[13px] text-slate-500 dark:text-slate-400 py-2.5 text-center">
                     ยังไม่มีข้อมูลลูกค้าในช่วงวันที่เลือก
                   </p>
                 ) : (
-                  <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
+                  <div className="space-y-2 sm:space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
                     {analytics.customers.map((c) => {
                       const pct =
                         analytics.totalWeightKg > 0
                           ? Math.round((c.weightKg / analytics.totalWeightKg) * 100)
                           : 0;
                       return (
-                        <div key={c.customerName} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-[13px]">
+                        <div key={c.customerName} className="space-y-0.5 sm:space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11.5px] sm:text-[13px]">
                             <span className="font-semibold text-[#1d2d3e] dark:text-slate-100 truncate">
                               {c.customerName}
                             </span>
@@ -943,7 +987,7 @@ export function TmtRecheckDailyReport({
                                 style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
                               />
                             </div>
-                            <span className="text-[11.5px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                            <span className="text-[10.5px] sm:text-[11.5px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
                               {c.vehicleCount} คัน · {pct}%
                             </span>
                           </div>
@@ -956,34 +1000,34 @@ export function TmtRecheckDailyReport({
             </div>
 
             {/* Active / Pending Queue Card */}
-            <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-xs">
-              <div className="bg-[#f5f8fa] dark:bg-[#0c1930] px-4 py-2.5 border-b border-[#d9e2e8] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Clock size={16} className="text-[#b45309] dark:text-amber-400" />
-                  <h4 className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
-                    คิวรถรอตรวจหน้างานปัจจุบัน ({activeVehicles.length} คัน)
+            <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="bg-[#f7f9fb] dark:bg-[#0d1b33] px-2.5 py-2 sm:px-4 sm:py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <Clock size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
+                  <h4 className="text-[12px] sm:text-[14px] font-bold text-[#1d2d3e] dark:text-white truncate">
+                    คิวรถรอตรวจหน้างาน ({activeVehicles.length} คัน)
                   </h4>
                 </div>
               </div>
 
-              <div className="p-3.5">
+              <div className="p-2.5 sm:p-3.5">
                 {activeVehicles.length === 0 ? (
-                  <div className="py-3 text-center text-[13px] text-[#107e3e] dark:text-emerald-400 font-medium">
+                  <div className="py-2 text-center text-[11.5px] sm:text-[13px] text-[#107e3e] dark:text-emerald-400 font-medium">
                     ไม่มีรถค้างรอตรวจในคิวหน้างาน
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                  <div className="space-y-1.5 sm:space-y-2 max-h-[220px] overflow-y-auto pr-1">
                     {activeVehicles.map((v) => {
                       const req = v.items.filter((i) => i.requiresScan).length;
                       const scanned = v.items.filter((i) => i.requiresScan && i.scanned).length;
                       return (
                         <div
                           key={v.vehicleId}
-                          className="flex items-center justify-between gap-2 py-2 px-3 rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#0c1930]"
+                          className="flex items-center justify-between gap-2 py-1.5 px-2.5 sm:py-2 sm:px-3 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#fbfcfd] dark:bg-[#0c1930]"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 text-[13px]">
-                              <span className="font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8]">
+                            <div className="flex items-center gap-1.5 sm:gap-2 text-[11.5px] sm:text-[13px]">
+                              <span className="font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8] shrink-0">
                                 {v.vehicleId}
                               </span>
                               <span className="text-slate-400">·</span>
@@ -991,13 +1035,13 @@ export function TmtRecheckDailyReport({
                                 {v.customerNames.join(", ")}
                               </span>
                             </div>
-                            <div className="text-[11.5px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                            <div className="text-[10.5px] sm:text-[11.5px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                               {v.totalGrossWeight.toLocaleString()} กก. · สแกน {scanned}/{req} ·{" "}
                               {v.status === "ready_to_inspect"
-                                ? "พร้อมตรวจสอบ"
+                                ? "พร้อมตรวจ"
                                 : v.status === "scanning"
                                 ? "กำลังสแกน"
-                                : "รอตรวจสอบ"}
+                                : "รอตรวจ"}
                             </div>
                           </div>
                           {onNavigateToInspector && (
@@ -1021,17 +1065,17 @@ export function TmtRecheckDailyReport({
       )}
 
       {/* Detailed Vehicle & Batch Accordions */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h4 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-200">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <h4 className="text-[12px] sm:text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-200">
             รายละเอียดรายการ Batch รายคัน ({filteredCompletedReports.length} คัน)
           </h4>
         </div>
 
         {filteredCompletedReports.length === 0 ? (
-          <div className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] p-8 text-center space-y-2">
-            <FileText size={32} className="mx-auto text-slate-400 dark:text-slate-600" />
-            <p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-5 sm:p-8 text-center space-y-1.5 sm:space-y-2">
+            <FileText size={26} className="mx-auto text-slate-400 dark:text-slate-600" />
+            <p className="text-[11.5px] sm:text-[13px] font-medium text-slate-600 dark:text-slate-300">
               ยังไม่มีรายงานการขึ้นสินค้าที่ตรวจสอบเสร็จสิ้นในช่วงที่เลือก
             </p>
           </div>
@@ -1044,38 +1088,38 @@ export function TmtRecheckDailyReport({
             return (
               <div
                 key={`${v.vehicleId}-${v.completedAt || vIdx}`}
-                className="bg-white dark:bg-[#08152d] border border-[#d9e2e8] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-xs"
+                className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
               >
                 <div
                   onClick={() => toggleExpandVehicle(v.vehicleId)}
-                  className="bg-[#f5f8fa] dark:bg-[#0c1930] px-3.5 py-2.5 sm:px-4 border-b border-[#d9e2e8] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[13px] cursor-pointer hover:bg-[#edf7fb] dark:hover:bg-[#112442] transition-colors select-none"
+                  className="bg-[#f7f9fb] dark:bg-[#0d1b33] px-2.5 py-2 sm:px-4 sm:py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 text-[11.5px] sm:text-[13px] cursor-pointer hover:bg-[#edf7fb] dark:hover:bg-[#112442] transition-colors select-none"
                 >
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 rounded-[4px] bg-white dark:bg-[#08152d] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#075985] dark:text-[#38bdf8] shrink-0">
-                      {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-[4px] bg-white dark:bg-[#08152d] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#075985] dark:text-[#38bdf8] shrink-0">
+                      {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                     </div>
-                    <span className="font-mono tabular-nums text-slate-600 dark:text-[#38bdf8] font-semibold text-[12.5px] inline-flex items-center gap-1">
-                      <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                    <span className="font-mono tabular-nums text-slate-600 dark:text-[#38bdf8] font-semibold text-[11px] sm:text-[12.5px] inline-flex items-center gap-1">
+                      <Calendar size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                       {dateStr}
                     </span>
                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
                       ·
                     </span>
-                    <span className="font-mono tabular-nums font-extrabold text-[#1d2d3e] dark:text-white text-[14px]">
+                    <span className="font-mono tabular-nums font-extrabold text-[#1d2d3e] dark:text-white text-[12.5px] sm:text-[14px]">
                       {v.vehicleId}
                     </span>
                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
                       ·
                     </span>
-                    <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[180px] sm:max-w-[340px]">
+                    <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[160px] sm:max-w-[340px]">
                       {custName}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-[12px] shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 font-mono tabular-nums text-[11px] sm:text-[12px] shrink-0">
                     <span className="text-[#107e3e] dark:text-emerald-400 font-semibold inline-flex items-center gap-1 font-sans">
-                      <CheckCircle2 size={13} />
-                      ตรวจเสร็จสิ้น ({formatTimeHm(v.completedAt)})
+                      <CheckCircle2 size={12} />
+                      <span>เสร็จสิ้น ({formatTimeHm(v.completedAt)})</span>
                     </span>
 
                     <button
@@ -1084,9 +1128,9 @@ export function TmtRecheckDailyReport({
                         e.stopPropagation();
                         onOpenWeightTicket(v.vehicleId);
                       }}
-                      className={`hidden sm:inline-flex ${FIORI_BTN_COMPACT_CRITICAL}`}
+                      className={FIORI_BTN_COMPACT_CRITICAL.replace("inline-flex", "hidden sm:inline-flex")}
                     >
-                      <Scale size={13} />
+                      <Scale size={12} />
                       <span>บัตรชั่ง</span>
                     </button>
 
@@ -1099,12 +1143,12 @@ export function TmtRecheckDailyReport({
                         }}
                         className={FIORI_BTN_COMPACT_SECONDARY}
                       >
-                        <ImageIcon size={13} />
-                        <span>รูปหลักฐาน ({v.photos.length})</span>
+                        <ImageIcon size={12} />
+                        <span>รูป ({v.photos.length})</span>
                       </button>
                     )}
 
-                    <strong className="text-[#1d2d3e] dark:text-slate-100 font-extrabold text-[13px] pl-1">
+                    <strong className="text-[#1d2d3e] dark:text-slate-100 font-extrabold text-[11.5px] sm:text-[13px] pl-0.5">
                       {v.totalGrossWeight.toLocaleString()} kg
                     </strong>
                   </div>
@@ -1112,39 +1156,39 @@ export function TmtRecheckDailyReport({
 
                 {isExpanded && (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-[12.5px] text-left text-slate-700 dark:text-slate-300 border-collapse">
-                      <thead className="bg-[#f8fafc] dark:bg-[#0c1930]/80 text-[#475569] dark:text-slate-300 font-semibold text-[11.5px] border-b border-[#d9e2e8] dark:border-[#1e3a5f]">
+                    <table className="w-full text-[11px] sm:text-[12.5px] text-left text-slate-700 dark:text-slate-300 border-collapse">
+                      <thead className="bg-[#f2f5f7] dark:bg-[#0a162b] text-[#4a5568] dark:text-slate-300 font-bold text-[10.5px] sm:text-[11.5px] border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
                         <tr>
-                          <th className="py-2 px-3.5 font-mono">Batch</th>
-                          <th className="py-2 px-3.5">Description</th>
-                          <th className="py-2 px-3.5 text-right font-mono">น้ำหนัก (kg)</th>
-                          <th className="py-2 px-3.5 font-mono">SO</th>
-                          <th className="py-2 px-3.5 font-mono">DO</th>
+                          <th className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono">Batch</th>
+                          <th className="py-1.5 px-2 sm:py-2 sm:px-3.5">Description</th>
+                          <th className="py-1.5 px-2 sm:py-2 sm:px-3.5 text-right font-mono">น้ำหนัก (kg)</th>
+                          <th className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono">SO</th>
+                          <th className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono">DO</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e5edf2] dark:divide-[#1e3a5f]/70 bg-white dark:bg-[#08152d]">
+                      <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70 bg-white dark:bg-[#111e38]">
                         {v.items.map((item, idx) => (
                           <tr
                             key={item.id || idx}
-                            className="hover:bg-[#f5f8fa] dark:hover:bg-[#0d1f3c] transition-colors"
+                            className="hover:bg-[#f5f8fa] dark:hover:bg-[#152645]/70 transition-colors"
                           >
-                            <td className="py-2 px-3.5 font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                            <td className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono tabular-nums font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                               {item.batch || (
-                                <span className="text-[#b45309] dark:text-amber-400 text-[11px] font-sans">
+                                <span className="text-[#b45309] dark:text-amber-400 text-[10px] sm:text-[11px] font-sans">
                                   (เศษ)
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 px-3.5 text-[#1d2d3e] dark:text-slate-200">
+                            <td className="py-1.5 px-2 sm:py-2 sm:px-3.5 text-[#1d2d3e] dark:text-slate-200">
                               {item.description}
                             </td>
-                            <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                            <td className="py-1.5 px-2 sm:py-2 sm:px-3.5 text-right font-mono tabular-nums font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
                               {item.grossWeight.toLocaleString()}
                             </td>
-                            <td className="py-2 px-3.5 font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <td className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                               {item.soNo}
                             </td>
-                            <td className="py-2 px-3.5 font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <td className="py-1.5 px-2 sm:py-2 sm:px-3.5 font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                               {item.doNo}
                             </td>
                           </tr>

@@ -808,11 +808,15 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            className={`${
+              rmStagingOrders.length > 0 ? "flex" : "hidden sm:flex"
+            } flex-wrap items-center gap-1.5`}
+          >
             <button
               type="button"
               onClick={() => setIsUploadModalOpen(true)}
-              className={FIORI_BTN_PRIMARY}
+              className={FIORI_BTN_PRIMARY.replace("inline-flex", "hidden sm:inline-flex")}
             >
               <Upload size={13} />
               <span>{isThai ? "อัปโหลดแผนผลิต" : "Upload Plan"}</span>
@@ -984,11 +988,11 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   : "Upload an Excel file (.xlsx/.xls/.csv) or paste your production plan table to begin staging."}
               </p>
             </div>
-            <div className="pt-1">
+            <div className="hidden sm:block pt-1">
               <button
                 type="button"
                 onClick={() => setIsUploadModalOpen(true)}
-                className={FIORI_BTN_PRIMARY}
+                className={FIORI_BTN_PRIMARY.replace("inline-flex", "hidden sm:inline-flex")}
               >
                 <Upload size={15} />
                 <span>{isThai ? "อัปโหลดแผนผลิต (Excel / วางตาราง)" : "Upload Production Plan"}</span>
