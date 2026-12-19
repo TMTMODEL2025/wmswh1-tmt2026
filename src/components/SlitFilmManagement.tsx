@@ -126,7 +126,6 @@ import {
   SlitQueryOptions,
   SAP_CHUNK_SIZE,
 } from "../services/slitDataService";
-import { upsertRmTransferFromPickListScan } from "../services/forkliftDataService";
 
 export interface SapMasterItem {
   salesDoc: string;
@@ -2488,7 +2487,6 @@ export function SlitFilmManagement({
         unit: "KG",
         batch: b.batch,
         status: "verified",
-        deliveryStatus: "in_transit" as const,
         scannedAt: nowStr,
         machineIssued: false,
         isTemporary: true,
@@ -2498,20 +2496,6 @@ export function SlitFilmManagement({
 
     setPickLists((prev) => [tempOrder, ...prev]);
     savePickListToCloud(tempOrder).catch(console.error);
-
-    // Auto-dispatch RM transfer job to Material Handling (ย้ายงาน RM)
-    void upsertRmTransferFromPickListScan({
-      rmProductType: "slit",
-      sourceCollection: "slit_picklists",
-      sourceOrderNo: tempOrderNo,
-      sourceOrderDocId: tempOrderDocId,
-      machineId: emergencyMachineId,
-      items: emergencyScannedBatches.map((b) => ({
-        batch: b.batch,
-        weightKg: Number(b.weightKg) || 0,
-        originLocation: b.sourceLoc || findInboundLocation(b.batch) || "",
-      })),
-    }).catch(console.error);
 
     setIsEmergencyModalOpen(false);
     setEmergencyScannedBatches([]);
@@ -2997,8 +2981,8 @@ export function SlitFilmManagement({
     [isThai, sapMasterMap]
   );
 
-  // Handler: Finish Outbound Scanning modal & persist prepared items; dispatch to Material Handling RM queue only when "เสร็จสิ้นการสแกน" is explicitly pressed
-  const handleFinishOutboundScan = async (dispatchToMh = false) => {
+  // Handler: Finish Outbound Scanning modal & persist prepared items directly to Machine Issue (จ่ายหน้าเครื่อง) without Material Handling dispatch
+  const handleFinishOutboundScan = async (sendDirectToMachine = false) => {
     setIsOutboundCameraActive(false);
     setIsOutboundScannerOpen(false);
 
@@ -3025,74 +3009,12 @@ export function SlitFilmManagement({
     const resolvedOrderDocId =
       latestOrder.id || `ORD-${latestOrder.orderNo.trim().replace(/[^a-zA-Z0-9_\-]/g, "_")}`;
 
-    // Identify verified batches not yet dispatched to Material Handling
-    const undispatchedItems = dispatchToMh
-      ? (latestOrder.items || []).filter(
-          (itm) =>
-            itm.status === "verified" &&
-            !itm.machineIssued &&
-            itm.deliveryStatus !== "delivered" &&
-            !itm.mhTransferId &&
-            Boolean(itm.batch && itm.batch.trim())
-        )
-      : [];
-
-    let dispatchedTransferId: string | undefined;
-    if (dispatchToMh && undispatchedItems.length > 0) {
-      const dispatchInputs = undispatchedItems.map((itm) => {
-        const bKey = itm.batch.trim().toUpperCase();
-        const matchedInboundRec = inboundList.find((r) => r.batch.trim().toUpperCase() === bKey);
-        const resolvedOriginLoc =
-          findInboundLocation(bKey) ||
-          matchedInboundRec?.location ||
-          itm.storageLocation ||
-          "";
-        const resolvedWeightKg =
-          Number(sapMasterMap.get(bKey)?.weightKg) ||
-          Number(matchedInboundRec?.weightKg) ||
-          Number(itm.reqQty) ||
-          0;
-        return {
-          batch: bKey,
-          weightKg: resolvedWeightKg,
-          originLocation: resolvedOriginLoc,
-        };
-      });
-
-      try {
-        const rmTransfer = await upsertRmTransferFromPickListScan({
-          rmProductType: "slit",
-          sourceCollection: "slit_picklists",
-          sourceOrderNo: latestOrder.orderNo,
-          sourceOrderDocId: resolvedOrderDocId,
-          machineId: latestOrder.machineId,
-          items: dispatchInputs,
-        });
-        dispatchedTransferId = rmTransfer?.id;
-      } catch (err) {
-        console.error("Failed to dispatch Slit RM transfer to Material Handling:", err);
-      }
-    }
-
-    const undispatchedBatchSet = new Set(
-      undispatchedItems.map((itm) => itm.batch.trim().toUpperCase())
-    );
-
     const syncedOrder: PickListOrder = {
       ...latestOrder,
       id: resolvedOrderDocId,
       status: resolvedStatus,
       items: (latestOrder.items || []).map((itm) => {
         if (itm.status !== "verified") return itm;
-        const bKey = (itm.batch || "").trim().toUpperCase();
-        if (dispatchToMh && undispatchedBatchSet.has(bKey)) {
-          return {
-            ...itm,
-            machineIssued: Boolean(itm.machineIssued),
-            deliveryStatus: "in_transit" as const,
-            ...(dispatchedTransferId ? { mhTransferId: dispatchedTransferId } : {}),
-          };
-        }
         return { ...itm, machineIssued: Boolean(itm.machineIssued) };
       }),
     };
@@ -3111,12 +3033,12 @@ export function SlitFilmManagement({
 
     try {
       await savePickListToCloud(syncedOrder);
-      if (dispatchToMh && undispatchedItems.length > 0) {
+      if (sendDirectToMachine && verifiedCountNow > 0) {
         setNotificationToast({
           type: "success",
           message: isThai
-            ? `ส่งงานย้าย RM ใบสั่ง [${syncedOrder.orderNo}] (${undispatchedItems.length} รายการ) ไปยังตารางคนขับรถ Material Handling เรียบร้อยแล้ว`
-            : `Dispatched RM transfer [${syncedOrder.orderNo}] (${undispatchedItems.length} items) to Material Handling.`,
+            ? `ส่งข้อมูลเตรียมเบิกใบสั่ง [${syncedOrder.orderNo}] (${verifiedCountNow}/${checkPool.length} รายการ) ไปหน้า "จ่ายหน้าเครื่อง" เรียบร้อยแล้ว`
+            : `Sent Pick List [${syncedOrder.orderNo}] (${verifiedCountNow}/${checkPool.length} prepared) directly to Machine Issue.`,
         });
       } else if (verifiedCountNow > 0) {
         setNotificationToast({
@@ -3179,8 +3101,7 @@ export function SlitFilmManagement({
       return;
     }
 
-    // Mark item as verified safely across all items in the latest order snapshot
-    // (RM dispatch to Material Handling is deferred until the user clicks "เสร็จสิ้นการสแกน")
+    // Mark item as verified safely across all items in the latest order snapshot (sent directly to จ่ายหน้าเครื่อง on "เสร็จสิ้นการสแกน")
     const nowTime = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const nextItems = latestTargetOrder.items.map((itm) => {
       if (itm.batch && itm.batch.trim().toUpperCase() === trimmed) {
@@ -8087,27 +8008,15 @@ export function SlitFilmManagement({
                                           <td className="!py-1.5 !px-1.5 sm:!px-2.5 !text-center align-middle">
                                             <div className="inline-flex items-center justify-center">
                                               {isVerified ? (
-                                                item.deliveryStatus === "delivered" || isItemMachineIssued(item) ? (
-                                                  <span
-                                                    title={
-                                                      item.deliveredBy
-                                                        ? `${isThai ? "ส่งโดย" : "Delivered by"} ${item.deliveredBy}${item.deliveredVehicle && item.deliveredVehicle !== "-" ? ` (${item.deliveredVehicle})` : ""}${item.deliveredAt ? ` · ${item.deliveredAt}` : ""}`
-                                                        : undefined
-                                                    }
-                                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300"
-                                                  >
+                                                isItemMachineIssued(item) ? (
+                                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
                                                     <CheckCircle2 size={11} />
-                                                    <span>{isThai ? "ส่งสำเร็จ" : "Delivered"}</span>
-                                                  </span>
-                                                ) : item.deliveryStatus === "in_transit" || Boolean(item.mhTransferId) ? (
-                                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-bold bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300">
-                                                    <Truck size={11} />
-                                                    <span>{isThai ? "อยู่ระหว่างขนส่ง" : "In Transit"}</span>
+                                                    <span>{isThai ? "จ่ายหน้าเครื่องแล้ว" : "Issued"}</span>
                                                   </span>
                                                 ) : (
                                                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-bold bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300">
                                                     <Check size={11} />
-                                                    <span>{isThai ? "เตรียมแล้ว (รอส่ง)" : "Prepared"}</span>
+                                                    <span>{isThai ? "เตรียมแล้ว" : "Prepared"}</span>
                                                   </span>
                                                 )
                                               ) : (
