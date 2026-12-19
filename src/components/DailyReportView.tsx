@@ -3592,25 +3592,26 @@ export function DailyReportView({
       {/* =========================================================================
           REPORT MODE SWITCHER (Daily Report vs Monthly Report vs Storage Space Report)
           ========================================================================= */}
-      <div className={`${FIORI_PANEL} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-2 sm:px-3.5`}>
+      <div className={`${FIORI_PANEL} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2 py-1.5 sm:px-3.5 sm:py-2`}>
         <div
           role="tablist"
           aria-label={isThai ? "ประเภทของรายงาน" : "Report Mode"}
-          className={`${FIORI_SEGMENTED_GROUP} w-full sm:w-auto flex sm:inline-flex`}
+          className={`${FIORI_SEGMENTED_GROUP.replace("inline-flex", "grid grid-cols-3 sm:inline-flex")} w-full sm:w-auto`}
         >
           <button
             type="button"
             role="tab"
             aria-selected={reportMode === "daily"}
             onClick={() => setReportMode("daily")}
-            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
               reportMode === "daily"
                 ? "bg-[#087eaf] text-white"
                 : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
             <FileText size={13} className="shrink-0" />
-            <span>{isThai ? "รายงานประจำวัน" : "Daily Report"}</span>
+            <span className="sm:hidden truncate">{isThai ? "รายวัน" : "Daily"}</span>
+            <span className="hidden sm:inline">{isThai ? "รายงานประจำวัน" : "Daily Report"}</span>
           </button>
 
           <button
@@ -3618,14 +3619,15 @@ export function DailyReportView({
             role="tab"
             aria-selected={reportMode === "monthly"}
             onClick={() => setReportMode("monthly")}
-            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
               reportMode === "monthly"
                 ? "bg-[#087eaf] text-white"
                 : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
             <Calendar size={13} className="shrink-0" />
-            <span>{isThai ? "รายงานประจำเดือน" : "Monthly Report"}</span>
+            <span className="sm:hidden truncate">{isThai ? "รายเดือน" : "Monthly"}</span>
+            <span className="hidden sm:inline">{isThai ? "รายงานประจำเดือน" : "Monthly Report"}</span>
           </button>
 
           <button
@@ -3633,14 +3635,14 @@ export function DailyReportView({
             role="tab"
             aria-selected={reportMode === "space"}
             onClick={() => setReportMode("space")}
-            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
               reportMode === "space"
                 ? "bg-[#087eaf] text-white"
                 : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
             <Boxes size={13} className="shrink-0" />
-            <span className="sm:hidden">{isThai ? "พื้นที่จัดเก็บ" : "Space"}</span>
+            <span className="sm:hidden truncate">{isThai ? "พื้นที่จัดเก็บ" : "Space"}</span>
             <span className="hidden sm:inline">{isThai ? "รายงานพื้นที่จัดเก็บเหล็กสลิต" : "Storage Space Report"}</span>
           </button>
         </div>
@@ -3667,14 +3669,14 @@ export function DailyReportView({
           {/* =========================================================================
               HEADER & FILTER BAR (SAP Fiori Compact Toolbar)
               ========================================================================= */}
-      <div className={`${FIORI_PANEL} px-3 py-2.5 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2.5`}>
+      <div className={`${FIORI_PANEL} p-2.5 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2 sm:gap-2.5`}>
         {/* Left: Title & Subtitle */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
-            <FileText size={16} />
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
+            <FileText size={15} className="sm:w-4 sm:h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] sm:text-[15.5px] font-bold tracking-tight text-[#1d2d3e] dark:text-white flex items-center gap-2 truncate">
+            <h2 className="text-[13.5px] sm:text-[15.5px] font-bold tracking-tight text-[#1d2d3e] dark:text-white flex items-center gap-2 truncate">
               <span className="truncate">{isThai ? "รายงานประจำวัน (Daily Report)" : "Daily Production & Material Report"}</span>
             </h2>
             <p className="hidden sm:block text-[11.5px] text-[#6a6d70] dark:text-slate-400 truncate">
@@ -3685,125 +3687,132 @@ export function DailyReportView({
           </div>
         </div>
 
-        {/* Right: SAP Fiori Compact Action Controls (Date, Shift, Screenshot, LINE, Excel, Print) */}
-        <div className="flex items-center justify-start lg:justify-end gap-1.5 flex-wrap w-full lg:w-auto max-w-full shrink-0">
-          {/* 1. Date Selector */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <label
-              htmlFor="daily-report-date"
-              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#32363a] dark:text-slate-300 whitespace-nowrap"
-            >
-              <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-              <span>{isThai ? "วันที่" : "Date"}</span>
-            </label>
-            <input
-              id="daily-report-date"
-              type="date"
-              value={selectedDate}
-              onChange={(e) => {
-                setSelectedDate(e.target.value);
-                setHasUserChangedShift(false);
-              }}
-              className={`${FIORI_CONTROL_INPUT} font-mono font-semibold cursor-pointer`}
-            />
-          </div>
-
-          {/* 2. Shift Segmented Selector */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className={FIORI_SEGMENTED_GROUP}>
-              <button
-                type="button"
-                onClick={() => {
-                  setHasUserChangedShift(true);
-                  setSelectedShift("day");
-                }}
-                className={`inline-flex h-full items-center justify-center gap-1 px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  selectedShift === "day"
-                    ? "bg-[#b45309] text-white"
-                    : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
-                }`}
+        {/* Right: SAP Fiori Compact Action Controls (Mobile: 2 tidy rows; Desktop: single inline row with Excel & Print) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-start lg:justify-end gap-1.5 w-full lg:w-auto max-w-full shrink-0">
+          {/* Mobile Row 1: Date + Shift on 1 single row */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:contents gap-1.5 items-center w-full sm:w-auto">
+            {/* 1. Date Selector */}
+            <div className="flex items-center gap-1.5 min-w-0 sm:shrink-0">
+              <label
+                htmlFor="daily-report-date"
+                className="hidden sm:inline-flex items-center gap-1 text-[12px] font-semibold text-[#32363a] dark:text-slate-300 whitespace-nowrap"
               >
-                <Sun size={12} className="shrink-0" />
-                <span>{isThai ? "กะเช้า" : "Day"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setHasUserChangedShift(true);
-                  setSelectedShift("night");
+                <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                <span>{isThai ? "วันที่" : "Date"}</span>
+              </label>
+              <input
+                id="daily-report-date"
+                type="date"
+                aria-label={isThai ? "วันที่รายงาน" : "Report Date"}
+                value={selectedDate}
+                onChange={(e) => {
+                  setSelectedDate(e.target.value);
+                  setHasUserChangedShift(false);
                 }}
-                className={`inline-flex h-full items-center justify-center gap-1 px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  selectedShift === "night"
-                    ? "bg-[#075985] text-white"
-                    : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
-                }`}
-              >
-                <Moon size={12} className="shrink-0" />
-                <span>{isThai ? "กะดึก" : "Night"}</span>
-              </button>
+                className={`${FIORI_CONTROL_INPUT} w-full sm:w-auto min-w-0 px-2 sm:px-2.5 font-mono font-semibold cursor-pointer`}
+              />
             </div>
 
-            <span className="hidden 2xl:inline-block font-mono text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 whitespace-nowrap tabular-nums">
-              {selectedShift === "day" ? "08:00-20:00" : "20:00-08:00"}
-            </span>
+            {/* 2. Shift Segmented Selector */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className={FIORI_SEGMENTED_GROUP}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasUserChangedShift(true);
+                    setSelectedShift("day");
+                  }}
+                  className={`inline-flex h-full items-center justify-center gap-1 px-2 sm:px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedShift === "day"
+                      ? "bg-[#b45309] text-white"
+                      : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
+                  }`}
+                >
+                  <Sun size={12} className="shrink-0" />
+                  <span>{isThai ? "กะเช้า" : "Day"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasUserChangedShift(true);
+                    setSelectedShift("night");
+                  }}
+                  className={`inline-flex h-full items-center justify-center gap-1 px-2 sm:px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedShift === "night"
+                      ? "bg-[#075985] text-white"
+                      : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
+                  }`}
+                >
+                  <Moon size={12} className="shrink-0" />
+                  <span>{isThai ? "กะดึก" : "Night"}</span>
+                </button>
+              </div>
+
+              <span className="hidden 2xl:inline-block font-mono text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 whitespace-nowrap tabular-nums">
+                {selectedShift === "day" ? "08:00-20:00" : "20:00-08:00"}
+              </span>
+            </div>
           </div>
 
-          {/* 3. Capture Screenshot */}
-          <button
-            type="button"
-            onClick={handleCaptureScreenshotClick}
-            disabled={isCapturingSummary}
-            title={
-              isThai
-                ? "แคปภาพเฉพาะส่วนสรุป (รับเข้าคลังรวม ถึง 4. กราฟแนวโน้มรายชั่วโมง)"
-                : "Capture summary dashboard (Total Inbound through Chart 4)"
-            }
-            className={FIORI_BTN_PRIMARY}
-          >
-            {isCapturingSummary && shareModalMode !== "line" ? (
-              <Loader2 size={13} className="shrink-0 animate-spin" />
-            ) : (
-              <Camera size={13} className="shrink-0" />
-            )}
-            <span>{isThai ? "แคปหน้าจอ" : "Screenshot"}</span>
-          </button>
+          {/* Mobile Row 2: Screenshot & Share LINE in equal 2-column row */}
+          <div className="grid grid-cols-2 sm:contents gap-1.5 w-full sm:w-auto">
+            {/* 3. Capture Screenshot */}
+            <button
+              type="button"
+              onClick={handleCaptureScreenshotClick}
+              disabled={isCapturingSummary}
+              title={
+                isThai
+                  ? "แคปภาพเฉพาะส่วนสรุป (รับเข้าคลังรวม ถึง 4. กราฟแนวโน้มรายชั่วโมง)"
+                  : "Capture summary dashboard (Total Inbound through Chart 4)"
+              }
+              className={`${FIORI_BTN_PRIMARY} w-full sm:w-auto`}
+            >
+              {isCapturingSummary && shareModalMode !== "line" ? (
+                <Loader2 size={13} className="shrink-0 animate-spin" />
+              ) : (
+                <Camera size={13} className="shrink-0" />
+              )}
+              <span>{isThai ? "แคปหน้าจอ" : "Screenshot"}</span>
+            </button>
 
-          {/* 4. Share to LINE */}
-          <button
-            type="button"
-            onClick={handleOpenLineShareClick}
-            disabled={isCapturingSummary}
-            title={
-              isThai
-                ? "แชร์ภาพสรุปและข้อความแจ้งผู้จัดการผ่าน LINE"
-                : "Share summary image & message to Manager via LINE"
-            }
-            className={FIORI_BTN_LINE}
-          >
-            {isCapturingSummary && shareModalMode === "line" ? (
-              <Loader2 size={13} className="shrink-0 animate-spin" />
-            ) : (
-              <MessageCircle size={13} className="shrink-0" />
-            )}
-            <span>{isThai ? "แชร์ส่ง LINE" : "Share LINE"}</span>
-          </button>
+            {/* 4. Share to LINE */}
+            <button
+              type="button"
+              onClick={handleOpenLineShareClick}
+              disabled={isCapturingSummary}
+              title={
+                isThai
+                  ? "แชร์ภาพสรุปและข้อความแจ้งผู้จัดการผ่าน LINE"
+                  : "Share summary image & message to Manager via LINE"
+              }
+              className={`${FIORI_BTN_LINE} w-full sm:w-auto`}
+            >
+              {isCapturingSummary && shareModalMode === "line" ? (
+                <Loader2 size={13} className="shrink-0 animate-spin" />
+              ) : (
+                <MessageCircle size={13} className="shrink-0" />
+              )}
+              <span>{isThai ? "แชร์ส่ง LINE" : "Share LINE"}</span>
+            </button>
+          </div>
 
-          {/* 5. Export Excel */}
+          {/* 5. Export Excel (Desktop only) */}
           <button
             type="button"
             onClick={exportToExcel}
-            className={`${FIORI_BTN_SUCCESS} hidden sm:inline-flex`}
+            className={FIORI_BTN_SUCCESS.replace("inline-flex", "hidden sm:inline-flex")}
           >
             <FileSpreadsheet size={13} className="shrink-0" />
             <span>{isThai ? "ส่งออก Excel" : "Export"}</span>
           </button>
 
-          {/* 6. Print Report */}
+          {/* 6. Print Report (Desktop only) */}
           <button
             type="button"
             onClick={() => window.print()}
-            className={`${FIORI_BTN_SECONDARY} hidden sm:inline-flex`}
+            className={FIORI_BTN_SECONDARY.replace("inline-flex", "hidden sm:inline-flex")}
           >
             <Printer size={13} className="shrink-0" />
             <span>{isThai ? "พิมพ์" : "Print"}</span>
@@ -4901,14 +4910,14 @@ export function DailyReportView({
            ========================================================================= */
         <>
           {/* MONTHLY HEADER & FILTER BAR (SAP Fiori) */}
-          <div className="p-3.5 sm:p-4 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 overflow-hidden">
+          <div className="p-2.5 sm:p-4 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2 sm:gap-3 overflow-hidden">
             {/* Left: Title & Subtitle */}
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
-                <Calendar size={20} />
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="flex h-7 w-7 sm:h-[38px] sm:w-[38px] items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
+                <Calendar size={16} className="sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
                   <span className="truncate">
                     {isThai
                       ? "รายงานประจำเดือน (Monthly Cumulative Report)"
@@ -4923,26 +4932,27 @@ export function DailyReportView({
               </div>
             </div>
 
-            {/* Right: Monthly Filter Controls (Month/Year, Shift Filter, Export Excel, Print) */}
-            <div className="flex items-center justify-start lg:justify-end gap-2.5 flex-wrap w-full lg:w-auto max-w-full shrink-0">
+            {/* Right: Monthly Filter Controls (Mobile: compact single row; Desktop: inline with Excel & Print) */}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:flex-wrap items-center justify-start lg:justify-end gap-1.5 sm:gap-2.5 w-full lg:w-auto max-w-full shrink-0">
               {/* 1. Month/Year Selector */}
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0 sm:shrink-0">
                 <label
                   htmlFor="monthly-report-month"
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap"
                 >
                   <Calendar size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-                  <span className="hidden sm:inline">{isThai ? "เดือน/ปี" : "Month"}</span>
+                  <span>{isThai ? "เดือน/ปี" : "Month"}</span>
                 </label>
                 <input
                   id="monthly-report-month"
                   type="month"
+                  aria-label={isThai ? "เดือน/ปี" : "Month"}
                   value={selectedMonth}
                   onChange={(e) => {
                     setSelectedMonth(e.target.value);
                     setMonthlyLedgerPage(1);
                   }}
-                  className={`${FIORI_CONTROL_INPUT} px-2.5 font-mono font-semibold cursor-pointer`}
+                  className={`${FIORI_CONTROL_INPUT} w-full sm:w-auto min-w-0 px-2 sm:px-2.5 !text-[11.5px] sm:!text-[12px] font-mono font-semibold cursor-pointer`}
                 />
               </div>
 
@@ -4951,58 +4961,59 @@ export function DailyReportView({
                 <button
                   type="button"
                   onClick={() => setMonthlyShiftFilter("all")}
-                  className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     monthlyShiftFilter === "all"
                       ? "bg-[#087eaf] text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
                   }`}
                 >
-                  <Layers size={14} className="shrink-0" />
-                  <span>{isThai ? "รวมทุกกะ" : "All Shifts"}</span>
+                  <Layers size={13} className="hidden sm:inline shrink-0" />
+                  <span className="sm:hidden">{isThai ? "ทั้งหมด" : "All"}</span>
+                  <span className="hidden sm:inline">{isThai ? "รวมทุกกะ" : "All Shifts"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMonthlyShiftFilter("day")}
-                  className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     monthlyShiftFilter === "day"
                       ? "bg-[#b45309] text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
                   }`}
                 >
-                  <Sun size={14} className="shrink-0" />
+                  <Sun size={13} className="hidden sm:inline shrink-0" />
                   <span>{isThai ? "กะเช้า" : "Day"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMonthlyShiftFilter("night")}
-                  className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex h-full items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     monthlyShiftFilter === "night"
                       ? "bg-[#075985] text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
                   }`}
                 >
-                  <Moon size={14} className="shrink-0" />
+                  <Moon size={13} className="hidden sm:inline shrink-0" />
                   <span>{isThai ? "กะดึก" : "Night"}</span>
                 </button>
               </div>
 
-              {/* 3. Export Monthly Excel */}
+              {/* 3. Export Monthly Excel (Desktop only) */}
               <button
                 type="button"
                 onClick={exportMonthlyToExcel}
-                className={`${FIORI_BTN_SUCCESS} hidden sm:inline-flex min-h-[36px]`}
+                className={`${FIORI_BTN_SUCCESS.replace("inline-flex", "hidden sm:inline-flex")} min-h-[36px]`}
               >
                 <FileSpreadsheet size={15} className="shrink-0" />
                 <span>{isThai ? "ส่งออก Excel" : "Export Excel"}</span>
               </button>
 
-              {/* 4. Print Report */}
+              {/* 4. Print Report (Desktop only) */}
               <button
                 type="button"
                 onClick={() => window.print()}
-                className={`${FIORI_BTN_SECONDARY} hidden sm:inline-flex min-h-[36px]`}
+                className={`${FIORI_BTN_SECONDARY.replace("inline-flex", "hidden sm:inline-flex")} min-h-[36px]`}
               >
                 <Printer size={15} className="shrink-0" />
                 <span>{isThai ? "พิมพ์" : "Print"}</span>
@@ -5864,13 +5875,13 @@ export function DailyReportView({
            ========================================================================= */
         <>
           {/* HEADER & FILTER BAR FOR STORAGE SPACE REPORT (SAP Fiori) */}
-          <div className="p-3.5 sm:p-4 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 overflow-hidden">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
-                <Boxes size={20} />
+          <div className="p-2.5 sm:p-4 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2 sm:gap-3 overflow-hidden">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="flex h-7 w-7 sm:h-[38px] sm:w-[38px] items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
+                <Boxes size={16} className="sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
                   <span className="sm:hidden truncate">
                     {isThai ? "รายงานพื้นที่จัดเก็บเหล็กสลิต" : "Slit Steel Storage Space Report"}
                   </span>
@@ -5890,48 +5901,48 @@ export function DailyReportView({
 
             <div className="flex items-center justify-start lg:justify-end gap-2 flex-wrap w-full lg:w-auto max-w-full min-w-0 shrink-0">
               {/* Sub-view Switcher: Warehouse vs Machine (SAP Fiori Segmented Control) */}
-              <div className={`${FIORI_SEGMENTED_GROUP} w-full sm:w-auto flex sm:inline-flex`}>
+              <div className={`${FIORI_SEGMENTED_GROUP.replace("inline-flex", "grid grid-cols-2 sm:inline-flex")} w-full sm:w-auto`}>
                 <button
                   type="button"
                   onClick={() => setSpaceReportSubTab("warehouse")}
-                  className={`flex-1 sm:flex-initial inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 sm:px-[14px] rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-[14px] rounded-[3px] !text-[12px] sm:!text-[13.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                     spaceReportSubTab === "warehouse"
                       ? "bg-[#087eaf] text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
                   }`}
                 >
                   <Building2 size={14} className="shrink-0" />
-                  <span>{isThai ? "คลังตะกร้าอาคาร" : "Warehouse Baskets"}</span>
+                  <span className="truncate">{isThai ? "คลังตะกร้าอาคาร" : "Warehouse Baskets"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSpaceReportSubTab("machine")}
-                  className={`flex-1 sm:flex-initial inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 sm:px-[14px] rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-[14px] rounded-[3px] !text-[12px] sm:!text-[13.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                     spaceReportSubTab === "machine"
                       ? "bg-[#087eaf] text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
                   }`}
                 >
                   <Cpu size={14} className="shrink-0" />
-                  <span>{isThai ? "พื้นที่หน้าเครื่อง" : "Machine Staging"}</span>
+                  <span className="truncate">{isThai ? "พื้นที่หน้าเครื่อง" : "Machine Staging"}</span>
                 </button>
               </div>
 
-              {/* Export Excel */}
+              {/* Export Excel (Desktop only) */}
               <button
                 type="button"
                 onClick={exportSpaceReportToExcel}
-                className={`${FIORI_BTN_SUCCESS} hidden sm:inline-flex min-h-[36px]`}
+                className={`${FIORI_BTN_SUCCESS.replace("inline-flex", "hidden sm:inline-flex")} min-h-[36px]`}
               >
                 <FileSpreadsheet size={15} className="shrink-0" />
                 <span>{isThai ? "ส่งออก Excel" : "Export Excel"}</span>
               </button>
 
-              {/* Print */}
+              {/* Print (Desktop only) */}
               <button
                 type="button"
                 onClick={() => window.print()}
-                className={`${FIORI_BTN_SECONDARY} hidden sm:inline-flex min-h-[36px]`}
+                className={`${FIORI_BTN_SECONDARY.replace("inline-flex", "hidden sm:inline-flex")} min-h-[36px]`}
               >
                 <Printer size={15} className="shrink-0" />
                 <span>{isThai ? "พิมพ์" : "Print"}</span>

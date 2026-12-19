@@ -3707,255 +3707,257 @@
     }
   },
   "machineStagingConfig": {
-    "updatedAt": "2026-12-19T09:17:06.527Z",
+    "updatedAt": "2026-12-19T09:33:38.304Z",
     "summarySnapshot": {
-      "tm": {
-        "totalMachines": 14,
-        "totalRacks": 42,
-        "totalCapacityMeters": 84,
-        "totalCapacityTons": 1120,
-        "usedRacks": 42,
-        "occupiedRacks": 0,
-        "fullRacks": 42,
-        "usedMeters": 84,
-        "usedTons": 1120,
-        "availableRacks": 0,
-        "availableMeters": 0,
-        "availableTons": 0,
-        "maintenanceRacks": 0,
-        "maintenanceMeters": 0,
-        "maintenanceTons": 0,
-        "usagePercent": 100
-      },
       "cf": {
-        "totalMachines": 4,
-        "totalRacks": 12,
-        "totalCapacityMeters": 24,
-        "totalCapacityTons": 320,
         "usedRacks": 12,
+        "maintenanceMeters": 0,
         "occupiedRacks": 0,
-        "fullRacks": 12,
+        "maintenanceTons": 0,
         "usedMeters": 24,
         "usedTons": 320,
         "availableRacks": 0,
+        "fullRacks": 12,
+        "totalCapacityTons": 320,
         "availableMeters": 0,
+        "totalCapacityMeters": 24,
+        "totalRacks": 12,
         "availableTons": 0,
         "maintenanceRacks": 0,
-        "maintenanceMeters": 0,
-        "maintenanceTons": 0,
+        "totalMachines": 4,
         "usagePercent": 100
       },
       "all": {
         "totalMachines": 18,
+        "availableMeters": 1,
+        "availableTons": 13.33,
+        "maintenanceMeters": 0,
         "totalRacks": 54,
-        "totalCapacityMeters": 108,
+        "maintenanceTons": 0,
         "totalCapacityTons": 1440,
         "usedRacks": 54,
-        "occupiedRacks": 0,
-        "fullRacks": 54,
-        "usedMeters": 108,
-        "usedTons": 1440,
-        "availableRacks": 0,
-        "availableMeters": 0,
-        "availableTons": 0,
         "maintenanceRacks": 0,
-        "maintenanceMeters": 0,
+        "occupiedRacks": 1,
+        "availableRacks": 0,
+        "totalCapacityMeters": 108,
+        "usedTons": 1426.67,
+        "fullRacks": 53,
+        "usagePercent": 99,
+        "usedMeters": 107
+      },
+      "tm": {
+        "availableMeters": 1,
+        "fullRacks": 41,
+        "usedMeters": 83,
+        "occupiedRacks": 1,
+        "usedRacks": 42,
         "maintenanceTons": 0,
-        "usagePercent": 100
+        "usagePercent": 99,
+        "maintenanceRacks": 0,
+        "availableTons": 13.33,
+        "maintenanceMeters": 0,
+        "totalMachines": 14,
+        "totalCapacityMeters": 84,
+        "availableRacks": 0,
+        "totalCapacityTons": 1120,
+        "usedTons": 1106.67,
+        "totalRacks": 42
       }
     },
     "machines": [
       {
-        "descriptionTh": "ท่อกลมและท่อสี่เหลี่ยมขนาดมาตรฐาน 1/2\" - 1\"",
         "racks": [
           {
-            "usedMeters": 2,
+            "rackNameTh": "01 TM 01",
+            "status": "full",
+            "rackNo": 1,
+            "maxCapacityMm": 2000,
             "coils": [],
             "rackId": "TM01-R01",
-            "rackNameTh": "01 TM 01",
-            "rackNo": 1,
-            "maxCapacityMm": 2000,
-            "status": "full"
+            "usedMeters": 2
           },
           {
-            "status": "full",
             "rackNameTh": "02 TM 01",
-            "rackNo": 2,
             "rackId": "TM01-R02",
-            "usedMeters": 2,
             "maxCapacityMm": 2000,
-            "coils": []
-          },
-          {
-            "status": "full",
-            "rackNo": 3,
-            "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "rackId": "TM01-R03",
-            "rackNameTh": "03 TM 01",
-            "coils": []
-          }
-        ],
-        "category": "pipe",
-        "machineCode": "TM 01",
-        "machineNameTh": "เครื่องผลิตท่อ TM 01",
-        "machineId": "TM01"
-      },
-      {
-        "descriptionTh": "ท่อกลมและท่อเหลี่ยมขนาด 1\" - 1.5\"",
-        "machineNameTh": "เครื่องผลิตท่อ TM 02",
-        "racks": [
-          {
-            "usedMeters": 2,
-            "rackId": "TM02-R01",
-            "rackNameTh": "01 TM 02",
-            "status": "full",
-            "coils": [],
-            "rackNo": 1,
-            "maxCapacityMm": 2000
-          },
-          {
-            "usedMeters": 2,
-            "coils": [],
-            "maxCapacityMm": 2000,
-            "rackId": "TM02-R02",
-            "rackNameTh": "02 TM 02",
             "rackNo": 2,
-            "status": "full"
+            "status": "full",
+            "coils": [],
+            "usedMeters": 2
           },
           {
             "coils": [],
-            "usedMeters": 2,
-            "rackId": "TM02-R03",
-            "rackNo": 3,
             "maxCapacityMm": 2000,
-            "rackNameTh": "03 TM 02",
-            "status": "full"
+            "rackNameTh": "03 TM 01",
+            "rackId": "TM01-R03",
+            "rackNo": 3,
+            "status": "full",
+            "usedMeters": 2
           }
         ],
-        "machineId": "TM02",
         "category": "pipe",
-        "machineCode": "TM 02"
+        "machineNameTh": "เครื่องผลิตท่อ TM 01",
+        "machineId": "TM01",
+        "machineCode": "TM 01",
+        "descriptionTh": "ท่อกลมและท่อสี่เหลี่ยมขนาดมาตรฐาน 1/2\" - 1\""
       },
       {
-        "descriptionTh": "ท่อโครงสร้างและท่อเฟอร์นิเจอร์ 1\" - 2\"",
+        "category": "pipe",
+        "descriptionTh": "ท่อกลมและท่อเหลี่ยมขนาด 1\" - 1.5\"",
         "racks": [
           {
+            "status": "full",
+            "rackNo": 1,
             "coils": [],
+            "rackNameTh": "01 TM 02",
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "rackId": "TM02-R01"
+          },
+          {
+            "status": "full",
+            "rackNo": 2,
+            "rackNameTh": "02 TM 02",
+            "usedMeters": 2,
+            "rackId": "TM02-R02",
+            "maxCapacityMm": 2000,
+            "coils": []
+          },
+          {
+            "coils": [],
+            "rackId": "TM02-R03",
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "status": "full",
+            "rackNo": 3,
+            "rackNameTh": "03 TM 02"
+          }
+        ],
+        "machineCode": "TM 02",
+        "machineNameTh": "เครื่องผลิตท่อ TM 02",
+        "machineId": "TM02"
+      },
+      {
+        "racks": [
+          {
             "rackNameTh": "01 TM 03",
+            "rackNo": 1,
+            "status": "full",
+            "coils": [],
             "rackId": "TM03-R01",
             "maxCapacityMm": 2000,
-            "rackNo": 1,
-            "usedMeters": 2,
-            "status": "full"
+            "usedMeters": 2
           },
           {
-            "rackNameTh": "02 TM 03",
-            "status": "full",
+            "usedMeters": 2,
             "rackNo": 2,
+            "status": "full",
             "maxCapacityMm": 2000,
             "rackId": "TM03-R02",
-            "usedMeters": 2,
-            "coils": []
+            "coils": [],
+            "rackNameTh": "02 TM 03"
           },
           {
-            "coils": [],
-            "rackNo": 3,
-            "usedMeters": 2,
             "status": "full",
+            "rackNo": 3,
             "rackNameTh": "03 TM 03",
+            "usedMeters": 2,
             "rackId": "TM03-R03",
+            "coils": [],
             "maxCapacityMm": 2000
           }
         ],
-        "machineNameTh": "เครื่องผลิตท่อ TM 03",
-        "machineCode": "TM 03",
         "machineId": "TM03",
-        "category": "pipe"
+        "machineCode": "TM 03",
+        "descriptionTh": "ท่อโครงสร้างและท่อเฟอร์นิเจอร์ 1\" - 2\"",
+        "category": "pipe",
+        "machineNameTh": "เครื่องผลิตท่อ TM 03"
       },
       {
+        "machineId": "TM04",
         "racks": [
           {
-            "usedMeters": 2,
-            "rackId": "TM04-R01",
             "maxCapacityMm": 2000,
-            "rackNameTh": "01 TM 04",
-            "coils": [],
+            "rackNo": 1,
             "status": "full",
-            "rackNo": 1
+            "coils": [],
+            "rackNameTh": "01 TM 04",
+            "usedMeters": 2,
+            "rackId": "TM04-R01"
           },
           {
             "coils": [],
-            "rackNo": 2,
-            "usedMeters": 2,
-            "status": "full",
             "rackNameTh": "02 TM 04",
             "rackId": "TM04-R02",
-            "maxCapacityMm": 2000
+            "maxCapacityMm": 2000,
+            "rackNo": 2,
+            "status": "full",
+            "usedMeters": 2
           },
           {
-            "rackNameTh": "03 TM 04",
-            "status": "full",
-            "rackNo": 3,
-            "maxCapacityMm": 2000,
-            "coils": [],
             "usedMeters": 2,
-            "rackId": "TM04-R03"
+            "rackId": "TM04-R03",
+            "coils": [],
+            "rackNo": 3,
+            "status": "full",
+            "rackNameTh": "03 TM 04",
+            "maxCapacityMm": 2000
           }
         ],
-        "category": "pipe",
-        "machineNameTh": "เครื่องผลิตท่อ TM 04",
         "machineCode": "TM 04",
-        "machineId": "TM04",
-        "descriptionTh": "ท่อเหล็กดำและท่อกัลวาไนซ์ 1.5\" - 2.5\""
+        "category": "pipe",
+        "descriptionTh": "ท่อเหล็กดำและท่อกัลวาไนซ์ 1.5\" - 2.5\"",
+        "machineNameTh": "เครื่องผลิตท่อ TM 04"
       },
       {
+        "machineCode": "TM 05",
+        "machineNameTh": "เครื่องผลิตท่อ TM 05",
+        "machineId": "TM05",
+        "descriptionTh": "ท่อเหล็กสี่เหลี่ยมจัตุรัส 50x50 - 75x75 มม.",
+        "category": "pipe",
         "racks": [
           {
+            "rackNo": 1,
             "status": "full",
             "rackNameTh": "01 TM 05",
-            "rackNo": 1,
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackId": "TM05-R01",
+            "usedMeters": 2
+          },
+          {
+            "rackId": "TM05-R02",
+            "rackNameTh": "02 TM 05",
             "usedMeters": 2,
             "coils": [],
-            "rackId": "TM05-R01",
+            "status": "full",
+            "rackNo": 2,
             "maxCapacityMm": 2000
           },
           {
-            "rackNameTh": "02 TM 05",
-            "rackId": "TM05-R02",
-            "coils": [],
-            "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "status": "full",
-            "rackNo": 2
-          },
-          {
-            "status": "full",
-            "usedMeters": 2,
             "rackNo": 3,
+            "status": "full",
+            "rackNameTh": "03 TM 05",
             "coils": [],
+            "usedMeters": 2,
             "maxCapacityMm": 2000,
-            "rackId": "TM05-R03",
-            "rackNameTh": "03 TM 05"
+            "rackId": "TM05-R03"
           }
-        ],
-        "machineCode": "TM 05",
-        "descriptionTh": "ท่อเหล็กสี่เหลี่ยมจัตุรัส 50x50 - 75x75 มม.",
-        "machineId": "TM05",
-        "category": "pipe",
-        "machineNameTh": "เครื่องผลิตท่อ TM 05"
+        ]
       },
       {
-        "machineNameTh": "เครื่องผลิตท่อ TM 06",
+        "machineCode": "TM 06",
         "machineId": "TM06",
+        "descriptionTh": "ท่อเหล็กสี่เหลี่ยมผืนผ้า 50x25 - 100x50 มม.",
+        "machineNameTh": "เครื่องผลิตท่อ TM 06",
         "racks": [
           {
-            "rackNo": 1,
-            "coils": [],
             "usedMeters": 2,
-            "status": "full",
             "maxCapacityMm": 2000,
             "rackId": "TM06-R01",
+            "coils": [],
+            "status": "full",
+            "rackNo": 1,
             "rackNameTh": "01 TM 06"
           },
           {
@@ -3963,455 +3965,453 @@
             "maxCapacityMm": 2000,
             "usedMeters": 2,
             "rackId": "TM06-R02",
-            "rackNameTh": "02 TM 06",
             "rackNo": 2,
-            "status": "full"
+            "status": "full",
+            "rackNameTh": "02 TM 06"
           },
           {
-            "maxCapacityMm": 2000,
-            "status": "full",
-            "rackNameTh": "03 TM 06",
             "rackNo": 3,
+            "status": "full",
             "coils": [],
+            "usedMeters": 2,
+            "rackNameTh": "03 TM 06",
             "rackId": "TM06-R03",
-            "usedMeters": 2
+            "maxCapacityMm": 2000
           }
         ],
-        "descriptionTh": "ท่อเหล็กสี่เหลี่ยมผืนผ้า 50x25 - 100x50 มม.",
-        "machineCode": "TM 06",
         "category": "pipe"
       },
       {
-        "machineId": "TM07",
         "racks": [
           {
-            "coils": [],
-            "maxCapacityMm": 2000,
-            "rackNo": 1,
-            "status": "full",
-            "usedMeters": 2,
+            "rackId": "TM07-R01",
             "rackNameTh": "01 TM 07",
-            "rackId": "TM07-R01"
+            "maxCapacityMm": 2000,
+            "coils": [],
+            "usedMeters": 2,
+            "rackNo": 1,
+            "status": "full"
           },
           {
-            "rackId": "TM07-R02",
-            "maxCapacityMm": 2000,
             "usedMeters": 2,
             "status": "full",
+            "rackNo": 2,
             "coils": [],
-            "rackNameTh": "02 TM 07",
-            "rackNo": 2
+            "maxCapacityMm": 2000,
+            "rackId": "TM07-R02",
+            "rackNameTh": "02 TM 07"
           },
           {
             "rackId": "TM07-R03",
             "usedMeters": 2,
-            "maxCapacityMm": 2000,
+            "coils": [],
             "rackNameTh": "03 TM 07",
-            "status": "full",
-            "coils": [],
-            "rackNo": 3
-          }
-        ],
-        "category": "pipe",
-        "machineCode": "TM 07",
-        "machineNameTh": "เครื่องผลิตท่อ TM 07",
-        "descriptionTh": "ท่อกลมและท่อเหลี่ยมโครงสร้างอาคาร 2\" - 3\""
-      },
-      {
-        "machineNameTh": "เครื่องผลิตท่อ TM 08",
-        "descriptionTh": "ท่อโครงสร้างขนาดใหญ่ 3\" - 4\"",
-        "racks": [
-          {
-            "rackId": "TM08-R01",
-            "rackNameTh": "01 TM 08",
-            "coils": [],
-            "status": "full",
-            "maxCapacityMm": 2000,
-            "rackNo": 1,
-            "usedMeters": 2
-          },
-          {
-            "coils": [],
-            "usedMeters": 2,
-            "rackId": "TM08-R02",
-            "maxCapacityMm": 2000,
-            "rackNo": 2,
-            "rackNameTh": "02 TM 08",
-            "status": "full"
-          },
-          {
-            "rackId": "TM08-R03",
-            "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "status": "full",
-            "coils": [],
-            "rackNameTh": "03 TM 08",
-            "rackNo": 3
-          }
-        ],
-        "category": "pipe",
-        "machineId": "TM08",
-        "machineCode": "TM 08"
-      },
-      {
-        "machineNameTh": "เครื่องผลิตท่อ TM 09",
-        "machineCode": "TM 09",
-        "descriptionTh": "ท่อเหล็กหนาพิเศษ งานอุตสาหกรรม 2.5\" - 4\"",
-        "category": "pipe",
-        "machineId": "TM09",
-        "racks": [
-          {
-            "coils": [],
-            "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "rackNo": 1,
-            "status": "full",
-            "rackNameTh": "01 TM 09",
-            "rackId": "TM09-R01"
-          },
-          {
-            "rackNameTh": "02 TM 09",
-            "coils": [],
-            "maxCapacityMm": 2000,
-            "rackId": "TM09-R02",
-            "usedMeters": 2,
-            "rackNo": 2,
-            "status": "full"
-          },
-          {
             "rackNo": 3,
             "status": "full",
+            "maxCapacityMm": 2000
+          }
+        ],
+        "machineNameTh": "เครื่องผลิตท่อ TM 07",
+        "descriptionTh": "ท่อกลมและท่อเหลี่ยมโครงสร้างอาคาร 2\" - 3\"",
+        "machineId": "TM07",
+        "category": "pipe",
+        "machineCode": "TM 07"
+      },
+      {
+        "category": "pipe",
+        "machineNameTh": "เครื่องผลิตท่อ TM 08",
+        "descriptionTh": "ท่อโครงสร้างขนาดใหญ่ 3\" - 4\"",
+        "machineId": "TM08",
+        "machineCode": "TM 08",
+        "racks": [
+          {
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackId": "TM08-R01",
+            "usedMeters": 2,
+            "rackNo": 1,
+            "status": "full",
+            "rackNameTh": "01 TM 08"
+          },
+          {
+            "status": "full",
+            "rackNo": 2,
             "usedMeters": 2,
             "coils": [],
             "maxCapacityMm": 2000,
-            "rackNameTh": "03 TM 09",
-            "rackId": "TM09-R03"
+            "rackNameTh": "02 TM 08",
+            "rackId": "TM08-R02"
+          },
+          {
+            "usedMeters": 2,
+            "rackNo": 3,
+            "status": "full",
+            "rackId": "TM08-R03",
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackNameTh": "03 TM 08"
           }
         ]
       },
       {
+        "category": "pipe",
+        "machineNameTh": "เครื่องผลิตท่อ TM 09",
+        "descriptionTh": "ท่อเหล็กหนาพิเศษ งานอุตสาหกรรม 2.5\" - 4\"",
+        "machineCode": "TM 09",
         "racks": [
           {
+            "rackId": "TM09-R01",
             "usedMeters": 2,
-            "status": "full",
-            "rackNo": 1,
-            "rackNameTh": "01 TM 10",
-            "rackId": "TM10-R01",
+            "maxCapacityMm": 2000,
             "coils": [],
+            "rackNameTh": "01 TM 09",
+            "rackNo": 1,
+            "status": "full"
+          },
+          {
+            "coils": [],
+            "rackId": "TM09-R02",
+            "rackNameTh": "02 TM 09",
+            "rackNo": 2,
+            "status": "full",
+            "usedMeters": 2,
             "maxCapacityMm": 2000
           },
           {
-            "coils": [],
-            "rackNameTh": "02 TM 10",
-            "rackId": "TM10-R02",
+            "rackNameTh": "03 TM 09",
+            "status": "full",
+            "rackNo": 3,
+            "rackId": "TM09-R03",
             "maxCapacityMm": 2000,
-            "rackNo": 2,
+            "coils": [],
+            "usedMeters": 2
+          }
+        ],
+        "machineId": "TM09"
+      },
+      {
+        "machineCode": "TM 10",
+        "machineNameTh": "เครื่องผลิตท่อ TM 10",
+        "category": "pipe",
+        "machineId": "TM10",
+        "racks": [
+          {
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackId": "TM10-R01",
+            "rackNameTh": "01 TM 10",
             "usedMeters": 2,
+            "rackNo": 1,
             "status": "full"
           },
           {
-            "coils": [],
             "usedMeters": 2,
+            "coils": [],
+            "rackId": "TM10-R02",
+            "rackNo": 2,
+            "status": "full",
+            "maxCapacityMm": 2000,
+            "rackNameTh": "02 TM 10"
+          },
+          {
+            "coils": [],
             "rackId": "TM10-R03",
             "rackNameTh": "03 TM 10",
-            "rackNo": 3,
             "maxCapacityMm": 2000,
-            "status": "full"
+            "usedMeters": 2,
+            "status": "full",
+            "rackNo": 3
           }
         ],
-        "machineCode": "TM 10",
-        "machineNameTh": "เครื่องผลิตท่อ TM 10",
-        "descriptionTh": "ท่อเหล็กโครงสร้าง 100x100 - 125x125 มม.",
-        "machineId": "TM10",
+        "descriptionTh": "ท่อเหล็กโครงสร้าง 100x100 - 125x125 มม."
+      },
+      {
+        "machineId": "TM11",
+        "racks": [
+          {
+            "rackNo": 1,
+            "status": "full",
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "rackId": "TM11-R01",
+            "coils": [],
+            "rackNameTh": "01 TM 11"
+          },
+          {
+            "rackNo": 2,
+            "status": "full",
+            "coils": [],
+            "usedMeters": 2,
+            "rackNameTh": "02 TM 11",
+            "maxCapacityMm": 2000,
+            "rackId": "TM11-R02"
+          },
+          {
+            "maxCapacityMm": 2000,
+            "coils": [],
+            "usedMeters": 2,
+            "rackId": "TM11-R03",
+            "status": "full",
+            "rackNo": 3,
+            "rackNameTh": "03 TM 11"
+          }
+        ],
+        "machineCode": "TM 11",
+        "machineNameTh": "เครื่องผลิตท่อ TM 11",
+        "descriptionTh": "ท่อกลมขนาดใหญ่ 4\" - 5\" งานชลประทาน",
         "category": "pipe"
       },
       {
-        "descriptionTh": "ท่อกลมขนาดใหญ่ 4\" - 5\" งานชลประทาน",
-        "machineId": "TM11",
-        "category": "pipe",
-        "machineNameTh": "เครื่องผลิตท่อ TM 11",
-        "racks": [
-          {
-            "rackId": "TM11-R01",
-            "maxCapacityMm": 2000,
-            "usedMeters": 2,
-            "coils": [],
-            "status": "full",
-            "rackNameTh": "01 TM 11",
-            "rackNo": 1
-          },
-          {
-            "rackId": "TM11-R02",
-            "rackNameTh": "02 TM 11",
-            "status": "full",
-            "usedMeters": 2,
-            "rackNo": 2,
-            "coils": [],
-            "maxCapacityMm": 2000
-          },
-          {
-            "rackNo": 3,
-            "maxCapacityMm": 2000,
-            "coils": [],
-            "status": "full",
-            "usedMeters": 2,
-            "rackNameTh": "03 TM 11",
-            "rackId": "TM11-R03"
-          }
-        ],
-        "machineCode": "TM 11"
-      },
-      {
+        "machineNameTh": "เครื่องผลิตท่อ TM 12",
+        "machineId": "TM12",
         "descriptionTh": "ท่อโครงสร้าง 150x150 มม. งานสะพานและอาคาร",
         "category": "pipe",
+        "machineCode": "TM 12",
         "racks": [
           {
             "status": "full",
             "rackNo": 1,
-            "usedMeters": 2,
-            "coils": [],
             "maxCapacityMm": 2000,
-            "rackId": "TM12-R01",
-            "rackNameTh": "01 TM 12"
+            "coils": [],
+            "usedMeters": 2,
+            "rackNameTh": "01 TM 12",
+            "rackId": "TM12-R01"
           },
           {
-            "rackId": "TM12-R02",
             "usedMeters": 2,
-            "status": "full",
             "maxCapacityMm": 2000,
+            "status": "full",
             "rackNo": 2,
-            "rackNameTh": "02 TM 12",
-            "coils": []
+            "rackId": "TM12-R02",
+            "coils": [],
+            "rackNameTh": "02 TM 12"
           },
           {
             "rackId": "TM12-R03",
             "rackNameTh": "03 TM 12",
             "coils": [],
-            "status": "full",
-            "maxCapacityMm": 2000,
             "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "status": "full",
             "rackNo": 3
           }
-        ],
-        "machineNameTh": "เครื่องผลิตท่อ TM 12",
-        "machineId": "TM12",
-        "machineCode": "TM 12"
+        ]
       },
       {
-        "machineId": "TM13",
-        "machineCode": "TM 13",
-        "machineNameTh": "เครื่องผลิตท่อ TM 13",
-        "descriptionTh": "ท่อเหล็กเหนียวความแม่นยำสูง (Precision Tube)",
         "racks": [
           {
-            "coils": [],
-            "maxCapacityMm": 2000,
+            "status": "full",
             "usedMeters": 2,
-            "rackId": "TM13-R01",
             "rackNo": 1,
             "rackNameTh": "01 TM 13",
-            "status": "full"
-          },
-          {
-            "usedMeters": 2,
-            "rackId": "TM13-R02",
+            "rackId": "TM13-R01",
             "maxCapacityMm": 2000,
-            "coils": [],
-            "status": "full",
-            "rackNameTh": "02 TM 13",
-            "rackNo": 2
-          },
-          {
-            "coils": [],
-            "usedMeters": 2,
-            "rackId": "TM13-R03",
-            "rackNo": 3,
-            "maxCapacityMm": 2000,
-            "status": "full",
-            "rackNameTh": "03 TM 13"
-          }
-        ],
-        "category": "pipe"
-      },
-      {
-        "racks": [
-          {
-            "rackId": "TM14-R01",
-            "maxCapacityMm": 2000,
-            "usedMeters": 2,
-            "status": "full",
-            "rackNameTh": "01 TM 14",
-            "coils": [],
-            "rackNo": 1
+            "coils": []
           },
           {
             "usedMeters": 2,
             "status": "full",
             "rackNo": 2,
             "coils": [],
-            "rackId": "TM14-R02",
-            "rackNameTh": "02 TM 14",
-            "maxCapacityMm": 2000
+            "maxCapacityMm": 2000,
+            "rackNameTh": "02 TM 13",
+            "rackId": "TM13-R02"
           },
           {
-            "maxCapacityMm": 2000,
-            "rackId": "TM14-R03",
-            "usedMeters": 2,
-            "coils": [],
+            "status": "full",
             "rackNo": 3,
-            "rackNameTh": "03 TM 14",
-            "status": "full"
+            "coils": [],
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "rackNameTh": "03 TM 13",
+            "rackId": "TM13-R03"
           }
         ],
+        "machineId": "TM13",
         "category": "pipe",
-        "machineId": "TM14",
+        "machineNameTh": "เครื่องผลิตท่อ TM 13",
+        "machineCode": "TM 13",
+        "descriptionTh": "ท่อเหล็กเหนียวความแม่นยำสูง (Precision Tube)"
+      },
+      {
         "machineNameTh": "เครื่องผลิตท่อ TM 14",
         "machineCode": "TM 14",
-        "descriptionTh": "ท่อเหล็กสเปกส่งออกและงานโครงสร้างขนาดใหญ่ 6\""
+        "category": "pipe",
+        "descriptionTh": "ท่อเหล็กสเปกส่งออกและงานโครงสร้างขนาดใหญ่ 6\"",
+        "racks": [
+          {
+            "rackId": "TM14-R01",
+            "maxCapacityMm": 2000,
+            "rackNameTh": "01 TM 14",
+            "coils": [],
+            "usedMeters": 1,
+            "rackNo": 1,
+            "status": "occupied"
+          },
+          {
+            "usedMeters": 2,
+            "status": "full",
+            "rackNo": 2,
+            "rackId": "TM14-R02",
+            "maxCapacityMm": 2000,
+            "coils": [],
+            "rackNameTh": "02 TM 14"
+          },
+          {
+            "rackId": "TM14-R03",
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "coils": [],
+            "rackNo": 3,
+            "status": "full",
+            "rackNameTh": "03 TM 14"
+          }
+        ],
+        "machineId": "TM14"
       },
       {
         "machineCode": "CF 1",
         "racks": [
           {
-            "maxCapacityMm": 2000,
-            "rackNameTh": "01 CF 1",
-            "status": "full",
-            "rackNo": 1,
             "coils": [],
             "usedMeters": 2,
-            "rackId": "CF01-R01"
+            "rackId": "CF01-R01",
+            "rackNameTh": "01 CF 1",
+            "rackNo": 1,
+            "status": "full",
+            "maxCapacityMm": 2000
           },
           {
-            "rackNo": 2,
+            "maxCapacityMm": 2000,
+            "rackNameTh": "02 CF 1",
+            "rackId": "CF01-R02",
             "usedMeters": 2,
             "coils": [],
             "status": "full",
-            "rackNameTh": "02 CF 1",
-            "rackId": "CF01-R02",
+            "rackNo": 2
+          },
+          {
+            "rackNo": 3,
+            "status": "full",
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackNameTh": "03 CF 1",
+            "usedMeters": 2,
+            "rackId": "CF01-R03"
+          }
+        ],
+        "category": "c_channel",
+        "machineId": "CF01",
+        "descriptionTh": "เหล็กโครงสร้างรูปพรรณตัวซี ขนาด 75x45 - 100x50 มม.",
+        "machineNameTh": "เครื่องผลิตตัวซี CF 1"
+      },
+      {
+        "racks": [
+          {
+            "maxCapacityMm": 2000,
+            "rackId": "CF02-R01",
+            "usedMeters": 2,
+            "coils": [],
+            "rackNameTh": "01 CF 2",
+            "status": "full",
+            "rackNo": 1
+          },
+          {
+            "coils": [],
+            "rackId": "CF02-R02",
+            "usedMeters": 2,
+            "rackNo": 2,
+            "status": "full",
+            "rackNameTh": "02 CF 2",
             "maxCapacityMm": 2000
           },
           {
             "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "rackId": "CF01-R03",
-            "coils": [],
-            "rackNameTh": "03 CF 1",
             "rackNo": 3,
-            "status": "full"
+            "status": "full",
+            "coils": [],
+            "maxCapacityMm": 2000,
+            "rackNameTh": "03 CF 2",
+            "rackId": "CF02-R03"
           }
         ],
-        "machineId": "CF01",
-        "category": "c_channel",
-        "machineNameTh": "เครื่องผลิตตัวซี CF 1",
-        "descriptionTh": "เหล็กโครงสร้างรูปพรรณตัวซี ขนาด 75x45 - 100x50 มม."
-      },
-      {
-        "descriptionTh": "เหล็กโครงสร้างรูปพรรณตัวซี ขนาด 125x50 - 150x50 มม.",
         "machineNameTh": "เครื่องผลิตตัวซี CF 2",
         "machineId": "CF02",
         "category": "c_channel",
-        "racks": [
-          {
-            "rackNameTh": "01 CF 2",
-            "rackId": "CF02-R01",
-            "coils": [],
-            "rackNo": 1,
-            "usedMeters": 2,
-            "status": "full",
-            "maxCapacityMm": 2000
-          },
-          {
-            "rackNo": 2,
-            "rackNameTh": "02 CF 2",
-            "coils": [],
-            "status": "full",
-            "usedMeters": 2,
-            "maxCapacityMm": 2000,
-            "rackId": "CF02-R02"
-          },
-          {
-            "status": "full",
-            "maxCapacityMm": 2000,
-            "rackNameTh": "03 CF 2",
-            "rackNo": 3,
-            "coils": [],
-            "rackId": "CF02-R03",
-            "usedMeters": 2
-          }
-        ],
+        "descriptionTh": "เหล็กโครงสร้างรูปพรรณตัวซี ขนาด 125x50 - 150x50 มม.",
         "machineCode": "CF 2"
       },
       {
         "machineId": "CF04",
+        "category": "c_channel",
         "racks": [
           {
-            "rackNameTh": "01 CF 4",
-            "coils": [],
-            "rackId": "CF04-R01",
-            "rackNo": 1,
-            "usedMeters": 2,
             "maxCapacityMm": 2000,
-            "status": "full"
+            "coils": [],
+            "usedMeters": 2,
+            "rackId": "CF04-R01",
+            "rackNameTh": "01 CF 4",
+            "status": "full",
+            "rackNo": 1
           },
           {
             "rackId": "CF04-R02",
-            "rackNameTh": "02 CF 4",
             "maxCapacityMm": 2000,
-            "status": "full",
             "usedMeters": 2,
-            "rackNo": 2,
-            "coils": []
+            "coils": [],
+            "rackNameTh": "02 CF 4",
+            "status": "full",
+            "rackNo": 2
           },
           {
-            "status": "full",
-            "maxCapacityMm": 2000,
-            "rackNo": 3,
             "rackNameTh": "03 CF 4",
-            "rackId": "CF04-R03",
             "coils": [],
+            "rackId": "CF04-R03",
+            "maxCapacityMm": 2000,
+            "status": "full",
+            "rackNo": 3,
             "usedMeters": 2
           }
         ],
         "descriptionTh": "เหล็กตัวซีหนาพิเศษ 150x65 - 200x75 มม.",
-        "machineNameTh": "เครื่องผลิตตัวซี CF 4",
-        "category": "c_channel",
-        "machineCode": "CF 4"
+        "machineCode": "CF 4",
+        "machineNameTh": "เครื่องผลิตตัวซี CF 4"
       },
       {
-        "machineId": "CF05",
-        "category": "c_channel",
-        "machineNameTh": "เครื่องผลิตตัวซี CF 5",
-        "descriptionTh": "เหล็กโครงสร้างตัวซี งานแปหลังคามาตรฐานสูง",
-        "machineCode": "CF 5",
         "racks": [
           {
-            "usedMeters": 2,
-            "rackId": "CF05-R01",
-            "maxCapacityMm": 2000,
+            "rackNo": 1,
             "status": "full",
-            "coils": [],
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "rackId": "CF05-R01",
             "rackNameTh": "01 CF 5",
-            "rackNo": 1
+            "coils": []
           },
           {
-            "status": "full",
-            "rackNo": 2,
-            "usedMeters": 2,
+            "rackNameTh": "02 CF 5",
+            "coils": [],
             "rackId": "CF05-R02",
             "maxCapacityMm": 2000,
-            "rackNameTh": "02 CF 5",
-            "coils": []
+            "status": "full",
+            "rackNo": 2,
+            "usedMeters": 2
           },
           {
-            "rackId": "CF05-R03",
-            "rackNameTh": "03 CF 5",
-            "maxCapacityMm": 2000,
-            "usedMeters": 2,
-            "status": "full",
             "rackNo": 3,
-            "coils": []
+            "status": "full",
+            "coils": [],
+            "rackNameTh": "03 CF 5",
+            "usedMeters": 2,
+            "maxCapacityMm": 2000,
+            "rackId": "CF05-R03"
           }
-        ]
+        ],
+        "category": "c_channel",
+        "machineCode": "CF 5",
+        "machineId": "CF05",
+        "descriptionTh": "เหล็กโครงสร้างตัวซี งานแปหลังคามาตรฐานสูง",
+        "machineNameTh": "เครื่องผลิตตัวซี CF 5"
       }
     ],
     "id": "machine_staging_state"
@@ -53177,6 +53177,6 @@
     "pickLists": "2026-11-04T11:51:35.300Z",
     "sap": "2026-11-04T11:51:35.300Z",
     "spaceConfig": "2026-12-15T03:45:40.652Z",
-    "machineStaging": "2026-12-19T09:17:06.527Z"
+    "machineStaging": "2026-12-19T09:33:38.304Z"
   }
 }
