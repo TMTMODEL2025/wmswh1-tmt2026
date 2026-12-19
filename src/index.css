@@ -2401,8 +2401,8 @@ table.coil-batch-table tbody td.coil-col-wrap {
     .topbar-utility-user-text {
       height: 32px;
       font-size: 11px;
-      padding: 0 7px;
-      max-width: 108px;
+      padding: 0 9px;
+      max-width: 185px;
     }
 
     .theme-toggle-btn {

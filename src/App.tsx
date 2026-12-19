@@ -2250,15 +2250,12 @@ function WmsApp({
                 onClick={openSwitchUserModal}
                 title={
                   currentUser
-                    ? `${currentUser.employeeId} · ${currentUser.employeeName} (${currentUser.department}) — คลิกเพื่อสลับผู้ใช้`
+                    ? `${currentUser.employeeName} (${currentUser.employeeId} · ${currentUser.department}) — คลิกเพื่อสลับผู้ใช้`
                     : "เข้าสู่ระบบด้วยรหัสพนักงาน"
                 }
                 className="topbar-utility-user-text cursor-pointer"
               >
-                <span className="font-mono font-bold">
-                  {currentUser ? currentUser.employeeId : "LOGIN"}
-                </span>
-                <span className="hidden sm:inline truncate max-w-[130px]">
+                <span className="font-semibold truncate max-w-[155px] sm:max-w-[180px]">
                   {currentUser ? currentUser.employeeName : "เข้าสู่ระบบ"}
                 </span>
                 {currentUser && currentUser.loginSection !== "all" && (
