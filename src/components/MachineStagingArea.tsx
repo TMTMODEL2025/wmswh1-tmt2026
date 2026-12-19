@@ -1242,11 +1242,10 @@ export const MachineStagingArea: React.FC<MachineStagingAreaProps> = ({ isThai: 
             <button
               type="button"
               onClick={handleAddNewRack}
-              className={`${FIORI_BTN_PRIMARY} px-2.5 sm:px-3.5 !text-[12.5px] sm:!text-[13.5px]`}
+              className={`${FIORI_BTN_PRIMARY.replace("inline-flex", "hidden sm:inline-flex")} px-2.5 sm:px-3.5 !text-[12.5px] sm:!text-[13.5px]`}
             >
               <Plus size={14} className="shrink-0" />
-              <span className="sm:hidden">เพิ่มแคร่</span>
-              <span className="hidden sm:inline">เพิ่มแคร่ใหม่</span>
+              <span>เพิ่มแคร่ใหม่</span>
             </button>
           </div>
         </div>

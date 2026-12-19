@@ -7417,81 +7417,150 @@ export function SlitFilmManagement({
               )}
 
               <form onSubmit={handleConfirmExternalInbound} className="space-y-3">
-                {/* 1. Storage Location Barcode Scanner (Matches Transfer-In without Machine) */}
-                <div className="px-3 py-2.5 sm:px-[16px] sm:py-3 rounded-[4px] bg-[#f5f7fa] dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="external-location-barcode-input"
-                      className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 min-w-0"
-                    >
-                      <Barcode size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-                      <span className="truncate">
-                        {isThai ? "สแกนบาร์โค้ด Location จัดเก็บ:" : "Scan Location Barcode:"}
-                      </span>
-                      <span className="text-[10px] text-rose-500 font-bold uppercase shrink-0">
-                        {isThai ? "* บังคับ" : "* Req"}
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExternalCameraActive(false);
-                        setIsExternalLocationCameraActive((prev) => !prev);
-                      }}
-                      className={
-                        isExternalLocationCameraActive
-                          ? `${FIORI_BTN_COMPACT_DANGER} min-h-[34px] sm:min-h-[28px]`
-                          : `${FIORI_BTN_COMPACT_SECONDARY} min-h-[34px] sm:min-h-[28px]`
-                      }
-                    >
-                      <Camera size={13} className="shrink-0" />
-                      <span>
-                        {isExternalLocationCameraActive
-                          ? isThai
-                            ? "ปิดกล้อง"
-                            : "Close Cam"
-                          : isThai
-                          ? "สแกน Location"
-                          : "Scan Location"}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="relative">
+                {/* 1. Batch Barcode Input (Top) */}
+                <div className="space-y-2">
+                  <label
+                    htmlFor="external-batch-barcode-input"
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                  >
+                    {isThai ? (
+                      <>
+                        <span className="sm:hidden">สแกน Batch</span>
+                        <span className="hidden sm:inline">สแกนหรือกรอกรหัส Batch 10 หลัก (10-Digit Batch Code):</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="sm:hidden">Scan Batch</span>
+                        <span className="hidden sm:inline">Scan/Enter 10-Digit Batch Code:</span>
+                      </>
+                    )}
+                  </label>
+                  <div className="relative flex items-center gap-2">
                     <input
-                      id="external-location-barcode-input"
-                      ref={externalLocationInputRef}
+                      id="external-batch-barcode-input"
+                      ref={externalBatchInputRef}
                       type="text"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      value={externalLocationInput}
-                      onChange={(e) => handleExternalLocationBarcodeChange(e.target.value, false)}
+                      value={externalBatchInput}
+                      onChange={(e) => {
+                        setExternalBatchInput(e.target.value.toUpperCase());
+                        if (externalBatchError) setExternalBatchError(null);
+                      }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && externalLocationInput.trim()) {
+                        if (e.key === "Enter" && externalBatchInput.trim() && !externalLocationInput.trim()) {
                           e.preventDefault();
-                          if (externalLocationInfo?.isSingleTierOnly || externalLocationLayer) {
-                            externalBatchInputRef.current?.focus();
-                          } else {
-                            externalLocationInputRef.current?.blur();
-                            setExternalLocationLayerPrompt(
-                              isThai
-                                ? `สแกน Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] แล้ว — กรุณาเลือกชั้นที่วางก่อนบันทึก`
-                                : `Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] scanned — please select a stack layer.`
-                            );
-                          }
+                          externalLocationInputRef.current?.focus();
                           if (soundEnabled) playScanSound(true);
                         }
                       }}
-                      placeholder={
-                        isThai
-                          ? "ยิงหรือพิมพ์บาร์โค้ด Location เช่น H2/A1, F-A01..."
-                          : "Scan or enter Location e.g. H2/A1, F-A01..."
-                      }
-                      className="w-full min-h-[42px] sm:min-h-[38px] pl-3.5 pr-20 py-2 text-base sm:text-base font-mono font-bold tracking-wider rounded-[6px] bg-white dark:bg-[#0c1930] border-2 border-[#087eaf] dark:border-cyan-500 text-slate-900 dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20"
+                      placeholder={isThai ? "เช่น 26SL00189A หรือ CH00227080..." : "e.g. 26SL00189A..."}
+                      maxLength={12}
+                      className={`flex-1 min-w-0 min-h-[40px] sm:min-h-[36px] px-3 font-mono tracking-wider ${FIORI_CONTROL_INPUT}`}
                     />
-                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExternalLocationCameraActive(false);
+                        setIsExternalCameraActive((prev) => !prev);
+                      }}
+                      className={
+                        isExternalCameraActive
+                          ? `${FIORI_BTN_DANGER_GHOST} min-h-[40px] sm:min-h-[36px]`
+                          : `${FIORI_BTN_PRIMARY} min-h-[40px] sm:min-h-[36px]`
+                      }
+                    >
+                      <Camera size={14} className="shrink-0" />
+                      <span>
+                        {isExternalCameraActive
+                          ? isThai
+                            ? "ปิดกล้อง"
+                            : "Close"
+                          : isThai
+                          ? "สแกน Batch"
+                          : "Scan Batch"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live SAP Spec Preview Card */}
+                {externalBatchInput.trim().length >= 8 && (() => {
+                  const matched = sapMasterMap.get(cleanBarcode(externalBatchInput).toUpperCase());
+                  return (
+                    <div className="p-2.5 rounded-[4px] bg-[#f5f7fa] dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] text-xs font-mono space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-slate-600 dark:text-slate-400">
+                          {isThai ? "ข้อมูล spec จาก SAP Master:" : "SAP Master Spec:"}
+                        </span>
+                        {matched ? (
+                          <span className="px-1.5 py-0.5 rounded-[3px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                            {isThai ? "พบในระบบ SAP" : "Matched"}
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-[3px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                            {isThai ? "ไม่พบใน SAP (จะบันทึกเริ่มต้น)" : "Not in SAP"}
+                          </span>
+                        )}
+                      </div>
+                      {matched && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] text-slate-800 dark:text-slate-200 font-bold">
+                          <div>เกรด: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.grade || "-"}</span></div>
+                          <div>ความหนา: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.certThickness || "-"}</span></div>
+                          <div>ความกว้าง: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.width || "-"}</span></div>
+                          <div>น้ำหนัก: <span className="text-[#075985] dark:text-[#38bdf8]">{(matched.weightKg || 0).toLocaleString()} kg</span></div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 2. Storage Location Barcode Scanner (Below Batch, Single Scan Button) */}
+                <div className="px-3 py-2.5 sm:px-[16px] sm:py-3 rounded-[4px] bg-[#f5f7fa] dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] space-y-2.5">
+                  <label
+                    htmlFor="external-location-barcode-input"
+                    className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                  >
+                    <Barcode size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                    <span>
+                      {isThai ? "สแกนบาร์โค้ด Location จัดเก็บ:" : "Scan Location Barcode:"}
+                    </span>
+                    <span className="text-[10px] text-rose-500 font-bold uppercase shrink-0">
+                      {isThai ? "* บังคับ" : "* Req"}
+                    </span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        id="external-location-barcode-input"
+                        ref={externalLocationInputRef}
+                        type="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={externalLocationInput}
+                        onChange={(e) => handleExternalLocationBarcodeChange(e.target.value, false)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && externalLocationInput.trim()) {
+                            e.preventDefault();
+                            if (!externalLocationInfo?.isSingleTierOnly && !externalLocationLayer) {
+                              externalLocationInputRef.current?.blur();
+                              setExternalLocationLayerPrompt(
+                                isThai
+                                  ? `สแกน Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] แล้ว — กรุณาเลือกชั้นที่วางก่อนบันทึก`
+                                  : `Location [${externalLocationInfo?.baseCode || stripLocationLayerSuffix(externalLocationInput)}] scanned — please select a stack layer.`
+                              );
+                            }
+                            if (soundEnabled) playScanSound(true);
+                          }
+                        }}
+                        placeholder={
+                          isThai
+                            ? "เช่น H2/A1, F-A01..."
+                            : "e.g. H2/A1, F-A01..."
+                        }
+                        className="w-full min-h-[40px] sm:min-h-[38px] pl-3 pr-9 py-2 text-base font-mono font-bold tracking-wider rounded-[6px] bg-white dark:bg-[#0c1930] border-2 border-[#087eaf] dark:border-cyan-500 text-slate-900 dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20"
+                      />
                       {externalLocationInput.trim().length > 0 && (
                         <button
                           type="button"
@@ -7502,26 +7571,38 @@ export function SlitFilmManagement({
                             if (externalBatchError) setExternalBatchError(null);
                             setTimeout(() => externalLocationInputRef.current?.focus(), 40);
                           }}
-                          className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[30px] min-h-[30px] flex items-center justify-center rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                           title={isThai ? "ล้างเพื่อสแกน Location ใหม่" : "Clear Location"}
                           aria-label={isThai ? "ล้าง Location" : "Clear Location"}
                         >
                           <X size={16} />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsExternalCameraActive(false);
-                          setIsExternalLocationCameraActive((prev) => !prev);
-                        }}
-                        className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-md text-[#087eaf] dark:text-cyan-400 hover:bg-cyan-500/10 transition-colors cursor-pointer"
-                        title={isThai ? "เปิด/ปิดกล้องสแกนบาร์โค้ด Location" : "Toggle Location camera scanner"}
-                        aria-label={isThai ? "เปิดกล้องสแกน Location" : "Open Location camera scanner"}
-                      >
-                        <Camera size={18} />
-                      </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExternalCameraActive(false);
+                        setIsExternalLocationCameraActive((prev) => !prev);
+                      }}
+                      className={
+                        isExternalLocationCameraActive
+                          ? `${FIORI_BTN_DANGER_GHOST} min-h-[40px] sm:min-h-[38px]`
+                          : `${FIORI_BTN_SECONDARY} min-h-[40px] sm:min-h-[38px]`
+                      }
+                    >
+                      <Camera size={14} className="shrink-0" />
+                      <span>
+                        {isExternalLocationCameraActive
+                          ? isThai
+                            ? "ปิดกล้อง"
+                            : "Close"
+                          : isThai
+                          ? "สแกน Location"
+                          : "Scan Location"}
+                      </span>
+                    </button>
                   </div>
 
                   {/* Decoded Location Summary & Stack Layer Selection */}
@@ -7715,95 +7796,6 @@ export function SlitFilmManagement({
                     </div>
                   )}
                 </div>
-
-                {/* 2. Batch Barcode Input */}
-                <div className="space-y-2">
-                  <label
-                    htmlFor="external-batch-barcode-input"
-                    className="block text-xs font-bold text-slate-700 dark:text-slate-300"
-                  >
-                    {isThai ? (
-                      <>
-                        <span className="sm:hidden">สแกน Batch</span>
-                        <span className="hidden sm:inline">สแกนหรือกรอกรหัส Batch 10 หลัก (10-Digit Batch Code):</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="sm:hidden">Scan Batch</span>
-                        <span className="hidden sm:inline">Scan/Enter 10-Digit Batch Code:</span>
-                      </>
-                    )}
-                  </label>
-                  <div className="relative flex items-center gap-2">
-                    <input
-                      id="external-batch-barcode-input"
-                      ref={externalBatchInputRef}
-                      type="text"
-                      value={externalBatchInput}
-                      onChange={(e) => {
-                        setExternalBatchInput(e.target.value.toUpperCase());
-                        if (externalBatchError) setExternalBatchError(null);
-                      }}
-                      placeholder={isThai ? "เช่น 26SL00189A หรือ CH00227080..." : "e.g. 26SL00189A..."}
-                      maxLength={12}
-                      className={`flex-1 min-w-0 min-h-[40px] sm:min-h-[36px] px-3 font-mono tracking-wider ${FIORI_CONTROL_INPUT}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExternalLocationCameraActive(false);
-                        setIsExternalCameraActive((prev) => !prev);
-                      }}
-                      className={
-                        isExternalCameraActive
-                          ? `${FIORI_BTN_DANGER_GHOST} min-h-[40px] sm:min-h-[36px]`
-                          : `${FIORI_BTN_PRIMARY} min-h-[40px] sm:min-h-[36px]`
-                      }
-                    >
-                      <Camera size={14} className="shrink-0" />
-                      <span>
-                        {isExternalCameraActive
-                          ? isThai
-                            ? "ปิดกล้อง"
-                            : "Close"
-                          : isThai
-                          ? "สแกน Batch"
-                          : "Scan Batch"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Live SAP Spec Preview Card */}
-                {externalBatchInput.trim().length >= 8 && (() => {
-                  const matched = sapMasterMap.get(cleanBarcode(externalBatchInput).toUpperCase());
-                  return (
-                    <div className="p-2.5 rounded-[4px] bg-[#f5f7fa] dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] text-xs font-mono space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-slate-600 dark:text-slate-400">
-                          {isThai ? "ข้อมูล spec จาก SAP Master:" : "SAP Master Spec:"}
-                        </span>
-                        {matched ? (
-                          <span className="px-1.5 py-0.5 rounded-[3px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                            {isThai ? "พบในระบบ SAP" : "Matched"}
-                          </span>
-                        ) : (
-                          <span className="px-1.5 py-0.5 rounded-[3px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                            {isThai ? "ไม่พบใน SAP (จะบันทึกเริ่มต้น)" : "Not in SAP"}
-                          </span>
-                        )}
-                      </div>
-                      {matched && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] text-slate-800 dark:text-slate-200 font-bold">
-                          <div>เกรด: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.grade || "-"}</span></div>
-                          <div>ความหนา: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.certThickness || "-"}</span></div>
-                          <div>ความกว้าง: <span className="text-[#075985] dark:text-[#38bdf8]">{matched.width || "-"}</span></div>
-                          <div>น้ำหนัก: <span className="text-[#075985] dark:text-[#38bdf8]">{(matched.weightKg || 0).toLocaleString()} kg</span></div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
 
                 {/* Submit button */}
                 <button
@@ -10324,24 +10316,17 @@ export function SlitFilmManagement({
                             )}
                           </td>
 
-                          {/* 12. จัดการ (ลบแถว / ดูรายละเอียด) */}
+                          {/* 12. จัดการ (ดูรายละเอียด) */}
                           <td className="!px-2 !py-2 md:!py-1 md:!px-1.5 text-center whitespace-nowrap align-middle">
-                            <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex items-center justify-center">
                               <button
                                 type="button"
                                 onClick={() => setSelectedRecord(row)}
                                 className={`${FIORI_BTN_ICON_SECONDARY} h-[30px] w-[30px]`}
                                 title={isThai ? "ดูรายละเอียด" : "View Details"}
+                                aria-label={isThai ? `ดูรายละเอียด ${row.batch}` : `View details ${row.batch}`}
                               >
                                 <Eye size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteRecord(row.id, row.batch)}
-                                className={`${FIORI_BTN_ICON_DANGER} h-[30px] w-[30px]`}
-                                title={isThai ? "ลบรายการ" : "Remove"}
-                              >
-                                <Trash2 size={14} />
                               </button>
                             </div>
                           </td>
@@ -11261,27 +11246,6 @@ export function SlitFilmManagement({
                       </span>
                     </div>
                   </div>
-
-                  {/* Mobile Compact Actions */}
-                  <div className="flex sm:hidden items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleExportStockBalanceExcel}
-                      disabled={filteredStockList.length === 0}
-                      className={stockBtnSuccess}
-                    >
-                      <FileSpreadsheet size={12} className="shrink-0" />
-                      <span>Excel</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsSapModalOpen(true)}
-                      className={stockBtnPrimary}
-                    >
-                      <FileSpreadsheet size={12} className="shrink-0" />
-                      <span>SAP</span>
-                    </button>
-                  </div>
                 </div>
 
                 {/* Compact Filter Toolbar */}
@@ -11752,17 +11716,17 @@ export function SlitFilmManagement({
 
             {/* Compact Scanner & Filter Panel */}
             <div className={returnPanelClass}>
-              {/* Header Bar + Bulk Confirm Return Action */}
-              <div className={returnPanelHeaderClass}>
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="h-7 w-7 rounded-[4px] bg-orange-50 dark:bg-orange-950/50 text-[#c2410c] dark:text-orange-400 border border-orange-200 dark:border-orange-900 flex items-center justify-center shrink-0">
-                    <RotateCcw size={14} />
+              {/* Header Bar + Bulk Confirm Return Action (Single Row on Mobile & Desktop) */}
+              <div className="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-2.5 sm:px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                  <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-[4px] bg-orange-50 dark:bg-orange-950/50 text-[#c2410c] dark:text-orange-400 border border-orange-200 dark:border-orange-900 flex items-center justify-center shrink-0">
+                    <RotateCcw size={13} />
                   </div>
-                  <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
-                    <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-x-1.5 leading-tight">
+                    <h2 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap truncate">
                       {isThai ? "คืนคลัง" : "Return to Warehouse"}
                     </h2>
-                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                    <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 truncate">
                       · {isThai ? "อ้างอิงใบสั่งเบิก" : "Order Referenced"}
                     </span>
                   </div>
@@ -11784,9 +11748,9 @@ export function SlitFilmManagement({
                     type="button"
                     onClick={() => handleExecuteReturnToWarehouse()}
                     disabled={selectedReturnItems.length === 0}
-                    className={returnBtnOrange}
+                    className={`${returnBtnOrange} !px-2 sm:!px-2.5 !text-[11px] sm:!text-[11.5px] !h-[32px] sm:!h-[30px]`}
                   >
-                    <RotateCcw size={13} className="shrink-0" />
+                    <RotateCcw size={12} className="shrink-0" />
                     <span>
                       {isThai
                         ? `ยืนยันรับคืนคลัง (${selectedReturnItems.length} รายการ)`
@@ -11828,7 +11792,7 @@ export function SlitFilmManagement({
                           }
                         }}
                         placeholder={isThai ? "ยิงบาร์โค้ด Batch 10 หลัก..." : "Scan 10-char Batch barcode..."}
-                        className="h-[30px] w-full pl-2.5 pr-8 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#c2410c] dark:border-orange-500 !text-[12px] font-mono font-bold text-[#1d2d3e] dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#c2410c]/30 transition-colors"
+                        className="h-[34px] sm:h-[30px] w-full pl-2.5 pr-8 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#c2410c] dark:border-orange-500 !text-[12px] font-mono font-bold text-[#1d2d3e] dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#c2410c]/30 transition-colors"
                       />
                       <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#c2410c] dark:text-orange-400">
                         <Barcode size={14} />
@@ -11837,7 +11801,7 @@ export function SlitFilmManagement({
                     <button
                       type="button"
                       onClick={() => setIsReturnCameraActive((prev) => !prev)}
-                      className={isReturnCameraActive ? returnBtnDanger : returnBtnSecondary}
+                      className={`${isReturnCameraActive ? returnBtnDanger : returnBtnSecondary} !h-[34px] sm:!h-[30px]`}
                       title={
                         isThai
                           ? isReturnCameraActive
@@ -11858,7 +11822,7 @@ export function SlitFilmManagement({
                     </button>
                     <button
                       type="submit"
-                      className={returnBtnOrange}
+                      className={`${returnBtnOrange} !h-[34px] sm:!h-[30px]`}
                     >
                       <Plus size={13} className="shrink-0" />
                       <span>{isThai ? "เลือก" : "Select"}</span>
@@ -11866,11 +11830,11 @@ export function SlitFilmManagement({
                   </form>
                 </div>
 
-                {/* 2. Filter Bar: Machine, Order No., Keyword */}
-                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {/* 2. Filter Bar: Machine, Order No., Keyword (Single 3-Column Row on Mobile & Desktop) */}
+                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-3 gap-1.5 sm:gap-2">
                   {/* Machine Filter */}
                   <div className="min-w-0">
-                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                    <label className="block text-[10.5px] sm:text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
                       {isThai ? "เครื่องจักร:" : "Machine:"}
                     </label>
                     <select
@@ -11879,7 +11843,7 @@ export function SlitFilmManagement({
                         setReturnMachineFilter(e.target.value);
                         setReturnCurrentPage(1);
                       }}
-                      className={`${returnInputClass} cursor-pointer`}
+                      className={`${returnInputClass} !h-[34px] sm:!h-[30px] !px-1.5 sm:!px-2.5 !text-[11px] sm:!text-[12px] cursor-pointer`}
                     >
                       <option value="all">{isThai ? "ทุกเครื่อง" : "All"}</option>
                       {returnableMachineIds.map((mId) => (
@@ -11892,7 +11856,7 @@ export function SlitFilmManagement({
 
                   {/* Order Number Filter */}
                   <div className="min-w-0">
-                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                    <label className="block text-[10.5px] sm:text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
                       {isThai ? "เลขที่ใบสั่งเบิก:" : "Pick List:"}
                     </label>
                     <select
@@ -11901,7 +11865,7 @@ export function SlitFilmManagement({
                         setReturnOrderFilter(e.target.value);
                         setReturnCurrentPage(1);
                       }}
-                      className={`${returnInputClass} font-mono cursor-pointer`}
+                      className={`${returnInputClass} !h-[34px] sm:!h-[30px] !px-1.5 sm:!px-2.5 !text-[11px] sm:!text-[12px] font-mono cursor-pointer`}
                     >
                       <option value="all">{isThai ? "ทุกใบสั่ง" : "All"}</option>
                       {returnableOrderNos.map((ordNo) => (
@@ -11914,11 +11878,11 @@ export function SlitFilmManagement({
 
                   {/* Search Keyword */}
                   <div className="min-w-0">
-                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                    <label className="block text-[10.5px] sm:text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
                       {isThai ? "ค้นหาคำค้น:" : "Search:"}
                     </label>
                     <div className="relative">
-                      <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search size={12} className="pointer-events-none absolute left-1.5 sm:left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input
                         type="text"
                         value={returnSearchKeyword}
@@ -11927,7 +11891,7 @@ export function SlitFilmManagement({
                           setReturnCurrentPage(1);
                         }}
                         placeholder={isThai ? "Batch, เกรด..." : "Batch, grade..."}
-                        className={`${returnInputClass} pl-8`}
+                        className={`${returnInputClass} !h-[34px] sm:!h-[30px] !pl-6 sm:!pl-8 !pr-1.5 sm:!pr-2.5 !text-[11px] sm:!text-[12px]`}
                       />
                     </div>
                   </div>

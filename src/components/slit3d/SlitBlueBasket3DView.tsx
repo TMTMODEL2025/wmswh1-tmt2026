@@ -266,6 +266,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
   const [showInboundDrawer, setShowInboundDrawer] = useState<boolean>(false);
   const [showRowManager, setShowRowManager] = useState<boolean>(false);
   const [showReferenceModal, setShowReferenceModal] = useState<boolean>(false);
+  const [isMobileKpiOpen, setIsMobileKpiOpen] = useState<boolean>(false);
 
   // 4-Step Guided Inbound Flow State:
   // Step 1: Scan Batch >> Step 2: Building >> Step 3: Scan Basket Code >> Step 4: Choose Layer
@@ -1360,34 +1361,64 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       {/* Compact SAP Fiori Top Control Header + Unified KPI Strip */}
       <div className={`shrink-0 ${B3D_PANEL}`}>
         <div
-          className={`${B3D_PANEL_HEADER} px-3 py-1.5 flex flex-wrap items-center justify-between gap-2`}
+          className="bg-[#f7f9fb] dark:bg-[#0d1b33] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2"
         >
           {/* Compact Title + Building Switcher */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-[4px] bg-[#eff4f8] border border-[#cde0ec] flex items-center justify-center text-[#087eaf] shrink-0 dark:bg-[#152847] dark:border-[#1e3a5f] dark:text-[#38bdf8]">
-                <Box className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="h-7 w-7 rounded-[4px] bg-[#eff4f8] border border-[#cde0ec] flex items-center justify-center text-[#087eaf] shrink-0 dark:bg-[#152847] dark:border-[#1e3a5f] dark:text-[#38bdf8]">
+                  <Box className="w-3.5 h-3.5" />
+                </div>
+                <div className="leading-tight min-w-0">
+                  <h2 className="text-[13px] font-bold tracking-tight text-[#1d2d3e] dark:text-slate-100 truncate">
+                    {isThai
+                      ? "Location 3D ตะกร้าฟ้า"
+                      : "3D Blue Basket Location"}
+                  </h2>
+                  <p className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 hidden sm:block">
+                    {isCurrentCradle
+                      ? isThai
+                        ? "E10 แคร่เหล็กสามเหลี่ยมขา 2 ม. | แถว A ชิดผนังซ้าย + ถนนกลาง + Slitting Machine"
+                        : "E10 2m Steel Cradle Rack | ROW A + Central Road + Slitting Machine"
+                      : isDualRoadBuilding(selectedBuilding)
+                      ? isThai
+                        ? "อาคาร H2 · ประตู H2 ↔ ประตู H4 วางตรงข้ามกันมีถนนคั่นกลาง | ≤ 2,000 มม. | ซ้อนสูงสุด 2 ชั้น"
+                        : "Building H2 · Gate H2 ↔ Gate H4 across Central Road | ≤ 2,000 mm | Max 2 Layers"
+                      : isThai
+                      ? "E9 · H2 (ประตู H2/H4) · F ตะกร้าฟ้า (2 ชั้น) | E10 แคร่เหล็ก | ≤ 2,000 มม."
+                      : "E9 · H2 (Gate H2/H4) · F Blue Baskets (2 Layers) | E10 Steel Cradle | ≤ 2,000 mm"}
+                  </p>
+                </div>
               </div>
-              <div className="leading-tight">
-                <h2 className="text-[13px] font-bold tracking-tight text-[#1d2d3e] dark:text-slate-100">
-                  {isThai
-                    ? "Location 3D ตะกร้าฟ้า"
-                    : "3D Blue Basket Location"}
-                </h2>
-                <p className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 hidden sm:block">
-                  {isCurrentCradle
+
+              {/* Mobile-only KPI Toggle Button (reclaims 3D viewport height when collapsed) */}
+              <button
+                type="button"
+                onClick={() => setIsMobileKpiOpen((prev) => !prev)}
+                aria-expanded={isMobileKpiOpen}
+                aria-controls="slit3d-kpi-strip"
+                className={`inline-flex sm:hidden h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isMobileKpiOpen
+                    ? "border-[#087eaf] bg-[#087eaf] text-white dark:border-[#0284c7] dark:bg-[#0284c7]"
+                    : "border-[#b9c9d2] bg-white text-[#1d2d3e] hover:border-[#087eaf] hover:bg-[#eff4f8] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200"
+                }`}
+              >
+                <span>
+                  {isMobileKpiOpen
                     ? isThai
-                      ? "E10 แคร่เหล็กสามเหลี่ยมขา 2 ม. | แถว A ชิดผนังซ้าย + ถนนกลาง + Slitting Machine"
-                      : "E10 2m Steel Cradle Rack | ROW A + Central Road + Slitting Machine"
-                    : isDualRoadBuilding(selectedBuilding)
-                    ? isThai
-                      ? "อาคาร H2 · ประตู H2 ↔ ประตู H4 วางตรงข้ามกันมีถนนคั่นกลาง | ≤ 2,000 มม. | ซ้อนสูงสุด 2 ชั้น"
-                      : "Building H2 · Gate H2 ↔ Gate H4 across Central Road | ≤ 2,000 mm | Max 2 Layers"
+                      ? "ซ่อน KPI"
+                      : "Hide KPI"
                     : isThai
-                    ? "E9 · H2 (ประตู H2/H4) · F ตะกร้าฟ้า (2 ชั้น) | E10 แคร่เหล็ก | ≤ 2,000 มม."
-                    : "E9 · H2 (Gate H2/H4) · F Blue Baskets (2 Layers) | E10 Steel Cradle | ≤ 2,000 mm"}
-                </p>
-              </div>
+                    ? "ดู KPI (6)"
+                    : "KPI (6)"}
+                </span>
+                {isMobileKpiOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
             </div>
 
             {/* Compact Segmented Building Tabs: E9, H2, F, E10 */}
@@ -1467,11 +1498,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             </div>
           </div>
 
-          {/* Right Actions: Compact Search + 4-Step Inbound + Manage Rows + Reference */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Right Actions: Compact Search + 4-Step Inbound + Desktop Manage Rows & Reference */}
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex h-[30px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 w-[195px] sm:w-[215px] focus-within:border-[#087eaf] focus-within:ring-1 focus-within:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:focus-within:border-[#38bdf8]"
+              className="flex h-[30px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 flex-1 min-w-[140px] sm:flex-none sm:w-[215px] focus-within:border-[#087eaf] focus-within:ring-1 focus-within:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:focus-within:border-[#38bdf8]"
             >
               <Search className="w-3.5 h-3.5 text-[#6a6d70] dark:text-slate-400 shrink-0" />
               <input
@@ -1535,7 +1566,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 );
                 setShowRowManager(true);
               }}
-              className={B3D_BTN_SECONDARY}
+              className={B3D_BTN_SECONDARY.replace(
+                "inline-flex",
+                "hidden sm:inline-flex"
+              )}
             >
               <Settings2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>{isThai ? "จัดการแถว A–D" : "Manage Rows"}</span>
@@ -1544,7 +1578,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             <button
               type="button"
               onClick={() => setShowReferenceModal(true)}
-              className={B3D_BTN_SECONDARY}
+              className={B3D_BTN_SECONDARY.replace(
+                "inline-flex",
+                "hidden sm:inline-flex"
+              )}
               title={isThai ? "ดูภาพแบบตะกร้าฟ้าอ้างอิง" : "View Basket Reference"}
             >
               <ImageIcon className="w-3.5 h-3.5 text-[#087eaf] dark:text-sky-400 shrink-0" />
@@ -1555,8 +1592,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           </div>
         </div>
 
-        {/* Unified Compact Divided KPI Strip (Zero vertical bloat) */}
-        <div className="grid grid-cols-3 lg:grid-cols-6 divide-x divide-y lg:divide-y-0 divide-[#e5eaee] dark:divide-[#1e3a5f] bg-white dark:bg-[#111e38]">
+        {/* Unified Compact Divided KPI Strip (Hidden by default on mobile to maximize 3D space; toggleable via ดู KPI) */}
+        <div
+          id="slit3d-kpi-strip"
+          className={`${
+            isMobileKpiOpen ? "grid" : "hidden"
+          } sm:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-[#d9e0e5] dark:border-[#1e3a5f] divide-x divide-y lg:divide-y-0 divide-[#e5eaee] dark:divide-[#1e3a5f] bg-white dark:bg-[#111e38]`}
+        >
           <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
             <span className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
               {isThai ? "ช่องใช้งาน" : "Occupied"}

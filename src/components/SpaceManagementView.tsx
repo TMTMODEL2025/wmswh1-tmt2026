@@ -2235,12 +2235,11 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
             <button
               type="button"
               onClick={handleAddNewRow}
-              className={`${FIORI_BTN_PRIMARY} min-h-[36px]`}
+              className={`${FIORI_BTN_PRIMARY.replace("inline-flex", "hidden sm:inline-flex")} min-h-[36px]`}
               title={`เพิ่มแถวใหม่ใน ${currentBuilding.buildingNameTh}`}
             >
               <Plus size={15} className="shrink-0" />
-              <span className="sm:hidden">เพิ่มแถว</span>
-              <span className="hidden sm:inline">เพิ่มแถวใหม่</span>
+              <span>เพิ่มแถวใหม่</span>
             </button>
           </div>
         </div>
@@ -2291,7 +2290,7 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
             <button
               type="button"
               onClick={handleQuickAddOverflowSkid}
-              className="inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-[4px] border border-amber-600 bg-amber-600 px-3 py-1 !text-[12.5px] font-bold text-white hover:bg-amber-700 hover:border-amber-700 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+              className="hidden sm:inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-[4px] border border-amber-600 bg-amber-600 px-3 py-1 !text-[12.5px] font-bold text-white hover:bg-amber-700 hover:border-amber-700 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
               title={`เพิ่มแคร่เสริมถัดไป (${nextOverflowSkidId})`}
             >
               <Plus size={14} />
@@ -2305,7 +2304,7 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
                 setPendingDeleteOverflowId(null);
                 setIsOverflowAddBarOpen((prev) => !prev);
               }}
-              className={`inline-flex min-h-[32px] items-center justify-center gap-1 rounded-[4px] border px-2.5 py-1 !text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`hidden sm:inline-flex min-h-[32px] items-center justify-center gap-1 rounded-[4px] border px-2.5 py-1 !text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 isOverflowAddBarOpen
                   ? "border-amber-700 bg-amber-700 text-white"
                   : "border-amber-400 bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-950/60"
@@ -2336,7 +2335,7 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
         {isOverflowAddBarOpen && (
           <form
             onSubmit={handleSubmitOverflowAddBar}
-            className="flex flex-wrap items-center gap-2 p-2.5 rounded-[5px] bg-white dark:bg-slate-900/90 border border-amber-300 dark:border-amber-700/70"
+            className="hidden sm:flex flex-wrap items-center gap-2 p-2.5 rounded-[5px] bg-white dark:bg-slate-900/90 border border-amber-300 dark:border-amber-700/70"
           >
             <div className="inline-flex rounded-[4px] border border-amber-300 dark:border-amber-800 p-0.5 bg-amber-50/70 dark:bg-slate-950">
               <button
@@ -2466,9 +2465,13 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
         {currentOverflowSkids.length === 0 ? (
           <div className="px-3 py-2.5 rounded-[4px] bg-white/70 dark:bg-slate-900/50 border border-dashed border-amber-300/90 dark:border-amber-800/70 text-xs text-amber-900/80 dark:text-amber-300/80 flex flex-wrap items-center justify-between gap-2">
             <span>
-              ยังไม่มีแคร่เสริมใน {currentBuilding.buildingNameTh} — กดปุ่ม{" "}
-              <strong className="text-amber-800 dark:text-amber-200">+ เพิ่มแคร่เสริม ({nextOverflowSkidId})</strong>{" "}
-              หรือสแกนบาร์โค้ดป้ายหน้างาน <strong className="font-mono">{activeBuildingId}-OV01</strong> ในหน้า รับเข้า/ย้ายเก็บ เพื่อให้ระบบแสดงอัตโนมัติ
+              ยังไม่มีแคร่เสริมใน {currentBuilding.buildingNameTh} —{" "}
+              <span className="hidden sm:inline">
+                กดปุ่ม{" "}
+                <strong className="text-amber-800 dark:text-amber-200">+ เพิ่มแคร่เสริม ({nextOverflowSkidId})</strong>{" "}
+                หรือ
+              </span>
+              สแกนบาร์โค้ดป้ายหน้างาน <strong className="font-mono">{activeBuildingId}-OV01</strong> ในหน้า รับเข้า/ย้ายเก็บ เพื่อให้ระบบแสดงอัตโนมัติ
             </span>
           </div>
         ) : filteredOverflowSkids.length === 0 ? (
