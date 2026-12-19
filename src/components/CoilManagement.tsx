@@ -6264,10 +6264,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           : "coil-fiori-page space-y-2.5 pb-12"
       }
     >
-      {/* Top Control Bar: Sub-Tabs + Isolated Cloud DB Status & Real-Time Toggle */}
-      <div className="shrink-0 bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-1.5">
+      {/* Top Control Bar: Single-row scrollable Sub-Tabs on Mobile, Compact Wrap on Desktop */}
+      <div className="shrink-0 bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-1.5 sm:p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-1.5">
         {/* Primary Sub-Tabs */}
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 w-full lg:w-auto">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1 w-full lg:w-auto pb-0.5 sm:pb-0">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMode === tab.id;
@@ -6276,7 +6276,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveMode(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer border whitespace-nowrap ${
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 h-[34px] sm:h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer border whitespace-nowrap ${
                   isActive
                     ? tab.activeColor
                     : "bg-[#f5f7f9] text-[#334155] hover:bg-[#eaf0f4] dark:bg-[#0c1930] dark:text-slate-300 dark:hover:bg-[#152646] border-transparent"
@@ -6789,7 +6789,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             ? "พิมพ์รหัส Batch แล้วเลือก ประตู → แถว → ชั้น ด้านล่างให้ครบก่อนบันทึก..."
                             : "Type Batch, then select Door → Row → Level below before saving..."
                         }
-                        className="w-full h-[32px] pl-8 pr-3 rounded-[4px] !text-[12px] font-mono font-bold border border-emerald-500 dark:border-emerald-500 bg-white dark:bg-[#111e38] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        className="w-full h-[40px] sm:h-[32px] pl-8 pr-3 rounded-[4px] !text-[13px] sm:!text-[12px] font-mono font-bold border border-emerald-500 dark:border-emerald-500 bg-white dark:bg-[#111e38] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                       />
                     </div>
                     <button
@@ -6802,7 +6802,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             : "Select Door, Row, and Level before saving"
                           : undefined
                       }
-                      className={`h-[32px] px-3.5 rounded-[4px] !text-[11.5px] font-semibold leading-none shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors whitespace-nowrap ${
+                      className={`h-[40px] sm:h-[32px] px-3.5 rounded-[4px] !text-[12.5px] sm:!text-[11.5px] font-semibold leading-none shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors whitespace-nowrap ${
                         isInboundLocationComplete
                           ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
                           : "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 cursor-not-allowed"
@@ -6872,7 +6872,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         key={doorCode}
                         type="button"
                         onClick={() => handleSelectInboundBuilding(doorCode)}
-                        className={`h-[30px] px-2 rounded-[4px] !text-[11.5px] font-bold leading-none border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                        className={`h-[36px] sm:h-[30px] px-2 rounded-[4px] !text-[12px] sm:!text-[11.5px] font-bold leading-none border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                           isSelected
                             ? "bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-500/30"
                             : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-emerald-400"
@@ -10227,7 +10227,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     value={relocateScanInput}
                     onChange={(e) => setRelocateScanInput(e.target.value)}
                     placeholder={isThai ? "สแกนหรือพิมพ์รหัส Batch เพื่อเพิ่มเข้าคิวย้าย..." : "Scan or type Batch..."}
-                    className="flex-1 min-w-0 h-[28px] px-2 rounded-[4px] !text-[11px] font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:border-purple-600 focus:outline-none"
+                    className="flex-1 min-w-0 h-[38px] sm:h-[28px] px-2.5 sm:px-2 rounded-[4px] !text-[13px] sm:!text-[11px] font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:border-purple-600 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -10235,10 +10235,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       setRelocateCameraTarget("batch");
                       setIsCameraOpen(true);
                     }}
-                    className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
+                    className="h-[38px] sm:h-[28px] px-3 sm:px-2.5 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
                     title={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Open camera to scan Batch"}
                   >
-                    <Camera size={12} />
+                    <Camera size={14} className="sm:w-3 sm:h-3" />
                     <span>{isThai ? "สแกน" : "Scan"}</span>
                   </button>
                 </div>
@@ -10370,7 +10370,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <label className="block text-[10.5px] font-semibold text-[#556b82] dark:text-slate-300 mb-1">
                     {isThai ? "2. เลือกหรือพิมพ์ Layout ปลายทาง" : "2. Target Layout Bay"}
                   </label>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5 sm:gap-1">
                     <input
                       ref={relocateTargetInputRef}
                       type="text"
@@ -10380,7 +10380,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         setRelocateTargetLocation(e.target.value.toUpperCase());
                       }}
                       placeholder={isThai ? "ระบุ Layout ปลายทาง..." : "Enter target Layout..."}
-                      className={`flex-1 min-w-0 h-[28px] px-2 rounded-[4px] !text-[11px] font-mono font-bold border bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:outline-none ${
+                      className={`flex-1 min-w-0 h-[38px] sm:h-[28px] px-2.5 sm:px-2 rounded-[4px] !text-[13px] sm:!text-[11px] font-mono font-bold border bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:outline-none ${
                         isTargetLocInvalid
                           ? "border-red-500 text-red-600 dark:text-red-400"
                           : "border-[#b9c9d2] dark:border-[#1e3a5f] focus:border-[#087eaf] dark:focus:border-[#38bdf8]"
@@ -10393,19 +10393,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         setRelocateCameraTarget("location");
                         setIsCameraOpen(true);
                       }}
-                      className="h-[28px] px-2 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
+                      className="h-[38px] sm:h-[28px] px-2.5 sm:px-2 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] active:scale-[0.98] text-white inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap shadow-xs"
                       title={isThai ? "เปิดกล้องสแกนบาร์โค้ด Layout ปลายทาง" : "Open camera to scan target Layout"}
                     >
-                      <Camera size={12} />
+                      <Camera size={14} className="sm:w-3 sm:h-3" />
                       <span>{isThai ? "สแกน" : "Scan"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={openRelocatePickerModal}
-                      className="h-[28px] px-2 rounded-[4px] !text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] active:scale-[0.98] inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                      className="h-[38px] sm:h-[28px] px-2.5 sm:px-2 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] active:scale-[0.98] inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
                       title={isThai ? "เปิดป๊อปอัพเลือก อาคาร → ประตู → แถว → ชั้น → ลำดับ" : "Open guided location picker"}
                     >
-                      <Building2 size={12} />
+                      <Building2 size={14} className="sm:w-3 sm:h-3" />
                       <span>{isThai ? "เลือกพิกัด" : "Pick"}</span>
                     </button>
                   </div>
@@ -10424,9 +10424,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => handleConfirmRelocate()}
-                    className="w-full h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-xs"
+                    className="w-full h-[40px] sm:h-[28px] px-3 sm:px-2.5 rounded-[4px] !text-[12.5px] sm:!text-[11px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-xs"
                   >
-                    <ArrowRightLeft size={12} className="shrink-0" />
+                    <ArrowRightLeft size={13} className="shrink-0 sm:w-3 sm:h-3" />
                     <span className="truncate">
                       {isThai
                         ? trimmedTargetLoc
@@ -13637,11 +13637,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setIsRelocatePickerOpen(false)}
-                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer whitespace-nowrap"
+                  className="h-[36px] sm:h-[28px] px-3 sm:px-2.5 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer whitespace-nowrap"
                 >
                   {isThai ? "ยกเลิก" : "Cancel"}
                 </button>
@@ -13653,7 +13653,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     setRelocateTargetLocation(relocatePickerComposedLocation);
                     setIsRelocatePickerOpen(false);
                   }}
-                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-initial h-[36px] sm:h-[28px] px-3 sm:px-2.5 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none bg-[#087eaf] hover:bg-[#075985] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
                 >
                   {isThai ? "ใช้พิกัดนี้" : "Use Location"}
                 </button>
@@ -13665,7 +13665,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     setRelocateTargetLocation(relocatePickerComposedLocation);
                     void handleConfirmRelocate(relocatePickerComposedLocation);
                   }}
-                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-[#107e3e] hover:bg-[#0d6933] disabled:opacity-45 disabled:cursor-not-allowed text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                  className="flex-1 sm:flex-initial h-[36px] sm:h-[28px] px-3 sm:px-2.5 rounded-[4px] !text-[12px] sm:!text-[11px] font-semibold leading-none bg-[#107e3e] hover:bg-[#0d6933] disabled:opacity-45 disabled:cursor-not-allowed text-white inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
                 >
                   <ArrowRightLeft size={12} className="shrink-0" />
                   <span>

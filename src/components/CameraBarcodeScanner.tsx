@@ -553,11 +553,11 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({
             onClick={() => {
               stopScanner().then(() => onClose());
             }}
-            className="absolute top-2.5 right-2.5 z-20 p-2 rounded-lg text-rose-300 hover:text-white bg-black/60 hover:bg-rose-950/80 border border-rose-500/40 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-md"
+            className="absolute top-2.5 right-2.5 z-20 min-w-[40px] min-h-[40px] p-2 rounded-lg text-rose-300 hover:text-white bg-black/65 hover:bg-rose-950/80 border border-rose-500/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-md"
             title={isThai ? "ปิดกล้อง" : "Close Camera"}
             aria-label={isThai ? "ปิดกล้อง" : "Close Camera"}
           >
-            <X size={16} className="text-rose-400" />
+            <X size={18} className="text-rose-400" />
           </button>
         )}
 
@@ -611,7 +611,7 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({
           <button
             type="button"
             onClick={switchCamera}
-            className="p-2.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white bg-white hover:bg-slate-100 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700/70 flex items-center justify-center cursor-pointer active:scale-95 transition-all shrink-0 min-w-[40px] min-h-[38px]"
+            className="p-2.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white bg-white hover:bg-slate-100 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700/70 flex items-center justify-center cursor-pointer active:scale-95 transition-all shrink-0 min-w-[42px] min-h-[42px]"
             title={isThai ? "สลับกล้อง" : "Switch Camera"}
             aria-label={isThai ? "สลับกล้อง" : "Switch Camera"}
           >
@@ -622,7 +622,7 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({
             <button
               type="button"
               onClick={toggleZoom}
-              className="px-2.5 py-2 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700/70 bg-white hover:bg-slate-100 dark:bg-slate-800/90 text-cyan-700 dark:text-cyan-300 hover:text-cyan-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[38px]"
+              className="px-3 py-2 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700/70 bg-white hover:bg-slate-100 dark:bg-slate-800/90 text-cyan-700 dark:text-cyan-300 hover:text-cyan-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[42px]"
               title={isThai ? "สลับระดับซูม 1x / 2x" : "Toggle zoom"}
             >
               <ZoomIn size={15} />
@@ -634,7 +634,7 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({
             <button
               type="button"
               onClick={toggleTorch}
-              className={`px-3 py-2 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[38px] ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[42px] ${
                 isTorchOn
                   ? "bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-400 dark:border-amber-500/50"
                   : "bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-slate-700"
@@ -653,9 +653,9 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({
             onClick={() => {
               stopScanner().then(() => onClose());
             }}
-            className="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-500/50 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[38px]"
+            className="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-500/50 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shrink-0 min-h-[42px]"
           >
-            <Camera size={14} />
+            <Camera size={15} />
             <span>{isThai ? "ปิดกล้อง" : "Close"}</span>
           </button>
         )}

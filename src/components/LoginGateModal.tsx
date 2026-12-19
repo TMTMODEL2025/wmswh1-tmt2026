@@ -257,11 +257,11 @@ export function LoginGateModal({
       }}
     >
       <div
-        className="w-full max-w-[460px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#0f172a]"
+        className="w-full max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#0f172a]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Top Header Band */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4 dark:border-[#1e3a5f] dark:bg-[#0b1329]">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-5 sm:py-4 dark:border-[#1e3a5f] dark:bg-[#0b1329]">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
               {isInSetupFlow ? (
@@ -297,7 +297,7 @@ export function LoginGateModal({
           )}
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4 overflow-y-auto">
           {/* Currently Logged-in Summary when in Switch User Mode */}
           {isSwitchMode && currentUser && !showAdminSetupView && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-[#1e3a5f] dark:bg-[#111e38]">
@@ -577,10 +577,10 @@ export function LoginGateModal({
                     setEmployeeIdInput(e.target.value.toUpperCase());
                     if (errorMsg) setErrorMsg(null);
                   }}
-                  placeholder="พิมพ์หรือสแกนรหัสพนักงาน เช่น 66110003"
+                  placeholder="พิมพ์หรือสแกนรหัส เช่น 66110003"
                   autoComplete="off"
                   required
-                  className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-100"
+                  className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 sm:px-4 font-mono text-sm sm:text-base font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:text-xs sm:placeholder:text-sm placeholder:font-normal placeholder:tracking-normal outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-100"
                 />
               </div>
 

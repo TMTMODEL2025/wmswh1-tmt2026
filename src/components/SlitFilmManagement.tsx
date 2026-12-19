@@ -8160,16 +8160,16 @@ export function SlitFilmManagement({
         <section className="space-y-2.5">
           {/* Machine Category Tabs (4 Groups) */}
           <div className="p-2.5 sm:p-3 rounded-[4px] border bg-white dark:bg-[#111e38] border-[#b9c9d2] dark:border-[#1e3a5f] shadow-xs space-y-2.5">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1e3a5f]/60 pb-2">
-              <span className="text-[13px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <Cpu size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                <span>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200 dark:border-[#1e3a5f]/60 pb-2">
+              <span className="text-[13px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 min-w-0">
+                <Cpu size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                <span className="leading-snug">
                   {isThai
-                    ? `เลือกเครื่องจักรสำหรับ Operator รับงานหน้าเครื่อง (${outboundMachines.length} เครื่อง):`
+                    ? `เลือกเครื่องจักรสำหรับรับงานหน้าเครื่อง (${outboundMachines.length} เครื่อง):`
                     : `Select Machine for Operator Receive (${outboundMachines.length} Machines):`}
                 </span>
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
                 {isThai ? "รับหน้าเครื่อง" : "Operator Receive"}
               </span>
             </div>
@@ -10797,13 +10797,13 @@ export function SlitFilmManagement({
 
         return (
           <>
-            {/* Top-Right Compact Action Buttons aligned on the same row as main heading 'เหล็กสลิต / ฟิล์ม' */}
-            <div className="flex items-center gap-1.5 absolute -top-[42px] right-0 z-20">
+            {/* Top-Right Compact Action Buttons aligned on the same row as main heading 'เหล็กสลิต / ฟิล์ม' (Desktop only; mobile uses inline buttons inside Stock header) */}
+            <div className="hidden sm:flex items-center gap-1.5 absolute -top-[42px] right-0 z-20">
               <button
                 type="button"
                 onClick={handleExportStockBalanceExcel}
                 disabled={filteredStockList.length === 0}
-                className={`hidden sm:inline-flex ${stockBtnSuccess}`}
+                className={stockBtnSuccess}
               >
                 <FileSpreadsheet size={13} className="shrink-0" />
                 <span>{isThai ? "Export Excel" : "Export Excel"}</span>
@@ -10812,7 +10812,7 @@ export function SlitFilmManagement({
               <button
                 type="button"
                 onClick={() => setIsSapModalOpen(true)}
-                className={`hidden sm:inline-flex ${stockBtnPrimary}`}
+                className={stockBtnPrimary}
               >
                 <FileSpreadsheet size={13} className="shrink-0" />
                 <span>{isThai ? "อัปโหลดข้อมูลจาก SAP" : "Upload SAP Data"}</span>

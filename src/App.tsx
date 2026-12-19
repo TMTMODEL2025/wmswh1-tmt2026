@@ -3309,7 +3309,11 @@ function WmsApp({
                 {active !== "dashboard" && active !== "pre-start" && active !== "vehicles" && active !== "employees" && active !== "coil" && active !== "rm" && active !== "admin" && active !== "ev-charging" && (
                   <div
                     id="page-heading-actions"
-                    className={active === "slit" ? "heading-actions absolute top-0 right-0 z-10 flex items-center gap-2" : "heading-actions"}
+                    className={
+                      active === "slit"
+                        ? "heading-actions sm:absolute sm:top-0 sm:right-0 z-10 flex flex-wrap items-center gap-1.5 sm:gap-2"
+                        : "heading-actions"
+                    }
                   >
                     {active === "transport-stats" || active === "mh-report" ? (
                       <button
@@ -3672,16 +3676,17 @@ function WmsApp({
           </main>
         </div>
 
-        {/* Bottom Navigation Bar (5 Tabs: +รับเข้า, จ่ายออก, -เตรียมเบิก, ย้าย Layout, สต๊อก) */}
+        {/* Bottom Navigation Bar (5 Floor Tabs: +รับเข้า, -เตรียมเบิก, จ่ายหน้าเครื่อง/จ่ายออก, ย้าย Layout, สต๊อก) */}
         {(canAccessMenu("coil") || canAccessMenu("slit")) && (
         <nav
+          aria-label={language === "th" ? "เมนูลัดหน้างานมือถือ" : "Mobile Floor Navigation"}
           className={`mobile-bottom-nav ${
             active === "coil"
               ? "flex"
               : canAccessMenu("slit")
               ? "sm:hidden flex"
               : "hidden"
-          } fixed bottom-0 left-0 right-0 h-14 z-40 bg-white/95 dark:bg-[#091322]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e3a5f] shadow-[0_-4px_16px_rgba(0,0,0,0.12)] px-0.5 items-center justify-around`}
+          } fixed bottom-0 left-0 right-0 min-h-[56px] z-40 bg-white/95 dark:bg-[#091322]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e3a5f] shadow-[0_-4px_16px_rgba(0,0,0,0.14)] px-1 items-center justify-around`}
         >
           {[
             {
@@ -3692,13 +3697,6 @@ function WmsApp({
               activeClass: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800",
             },
             {
-              id: "operator_receive" as const,
-              labelTh: "จ่ายออก",
-              labelEn: "Issue",
-              icon: Cpu,
-              activeClass: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800",
-            },
-            {
               id: "outbound" as const,
               labelTh: "- เตรียมเบิก",
               labelEn: "- Outbound",
@@ -3706,18 +3704,25 @@ function WmsApp({
               activeClass: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800",
             },
             {
+              id: "operator_receive" as const,
+              labelTh: active === "coil" ? "จ่ายออก" : "จ่ายเครื่อง",
+              labelEn: active === "coil" ? "Issue" : "M/C Issue",
+              icon: Cpu,
+              activeClass: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800",
+            },
+            {
               id: "relocate_layout" as const,
               labelTh: "ย้าย Layout",
               labelEn: "Relocate",
               icon: ArrowRightLeft,
-              activeClass: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800",
+              activeClass: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 border-purple-300 dark:border-purple-800",
             },
             {
               id: "stock_balance" as const,
               labelTh: "สต๊อก",
               labelEn: "Stock",
               icon: Package,
-              activeClass: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800",
+              activeClass: "text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 border-cyan-300 dark:border-cyan-800",
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -3730,6 +3735,7 @@ function WmsApp({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isItemActive ? "page" : undefined}
                 onClick={() => {
                   if (active === "coil") {
                     setCoilMode(item.id);
@@ -3740,15 +3746,18 @@ function WmsApp({
                     setSlitMode(item.id);
                   }
                   setSelectedRecord(null);
+                  if (typeof window !== "undefined" && window.innerWidth <= 768) {
+                    setSidebarCollapsed(true);
+                  }
                 }}
-                className={`flex-1 h-full flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 transition-all cursor-pointer select-none ${
+                className={`flex-1 min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 transition-all active:scale-95 cursor-pointer select-none ${
                   isItemActive
                     ? "font-extrabold"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 }`}
               >
                 <div
-                  className={`p-1 rounded-lg transition-all flex items-center justify-center ${
+                  className={`p-1.5 rounded-lg transition-all flex items-center justify-center ${
                     isItemActive
                       ? item.activeClass + " border shadow-xs"
                       : "bg-transparent"
@@ -3757,12 +3766,11 @@ function WmsApp({
                   <Icon size={17} />
                 </div>
                 <span
-                  className={`text-[10px] leading-none whitespace-nowrap truncate max-w-full overflow-hidden text-ellipsis font-bold ${
+                  className={`text-[10px] leading-tight whitespace-nowrap truncate max-w-full overflow-hidden text-ellipsis font-bold ${
                     isItemActive
                       ? "text-slate-900 dark:text-slate-100 font-black"
                       : "text-slate-500 dark:text-slate-400"
                   }`}
-                  style={{ whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}
                 >
                   {language === "th" ? item.labelTh : item.labelEn}
                 </span>
