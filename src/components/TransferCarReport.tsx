@@ -643,21 +643,26 @@ export function TransferCarReport({
     <div className="space-y-2.5 text-[#1d2d3e] dark:text-slate-100">
       {/* 1. SAP Fiori Compact Header & Filter Toolbar */}
       <div className={FIORI_SURFACE_CARD}>
-        <div className={FIORI_PANEL_HEADER}>
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-2.5 py-2 sm:px-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-[#edf7fb] text-[#087eaf] dark:bg-[#0d223f] dark:text-[#38bdf8] shrink-0">
               <Truck size={15} />
             </div>
             <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <h2 className="text-[13px] font-bold tracking-tight text-[#1d2d3e] dark:text-slate-100 leading-tight truncate">
-                {isThai
-                  ? "รายงานปริมาณการใช้งาน Transfer Car ประจำเดือน"
-                  : "Transfer Car Monthly Usage Report"}
+              <h2 className="text-[13px] font-bold tracking-tight text-[#1d2d3e] dark:text-slate-100 leading-tight sm:truncate">
+                <span className="sm:hidden">
+                  {isThai ? "รายงาน Transfer Car ประจำเดือน" : "Transfer Car Monthly Report"}
+                </span>
+                <span className="hidden sm:inline">
+                  {isThai
+                    ? "รายงานปริมาณการใช้งาน Transfer Car ประจำเดือน"
+                    : "Transfer Car Monthly Usage Report"}
+                </span>
               </h2>
-              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 whitespace-nowrap">
+              <span className="text-[10.5px] sm:text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 whitespace-nowrap">
                 <strong className="font-semibold text-[#075985] dark:text-[#38bdf8]">TM06 &amp; TM07</strong>
                 {" · "}
-                {isThai ? `ประจำเดือน ${selectedMonth}` : `Period ${selectedMonth}`}
+                {isThai ? `เดือน ${selectedMonth}` : selectedMonth}
               </span>
             </div>
           </div>
@@ -666,7 +671,7 @@ export function TransferCarReport({
             type="button"
             onClick={handleExportExcel}
             disabled={filteredTrips.length === 0}
-            className={FIORI_BTN_SUCCESS}
+            className={FIORI_BTN_SUCCESS.replace("inline-flex", "hidden sm:inline-flex")}
             title={isThai ? "ส่งออกรายงานเป็นไฟล์ Excel (.xlsx)" : "Export report as Excel"}
           >
             <FileSpreadsheet size={13} className="shrink-0" />
@@ -674,14 +679,14 @@ export function TransferCarReport({
           </button>
         </div>
 
-        {/* Row 2: Compact Action Controls - Month Picker & Machine Filter Segmented Control */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-white dark:bg-[#111e38]">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+        {/* Row 2: Compact Action Controls - Mobile: 1 tidy row (Month + Machine Segmented); Desktop: inline */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 bg-white dark:bg-[#111e38]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 w-full sm:w-auto">
             {/* Month Selector (Compact 30px control) */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 sm:shrink-0">
               <label
                 htmlFor="transfer-car-month"
-                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300 whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300 whitespace-nowrap"
               >
                 <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
                 <span>{isThai ? "เดือน/ปี" : "Month"}</span>
@@ -689,9 +694,10 @@ export function TransferCarReport({
               <input
                 id="transfer-car-month"
                 type="month"
+                aria-label={isThai ? "เดือน/ปี" : "Month"}
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className={`${FIORI_CONTROL_INPUT} px-2 font-mono font-semibold cursor-pointer dark:[color-scheme:dark]`}
+                className={`${FIORI_CONTROL_INPUT} w-full sm:w-auto min-w-0 px-2 !text-[11.5px] sm:!text-[12px] font-mono font-semibold cursor-pointer dark:[color-scheme:dark]`}
               />
             </div>
 
@@ -704,7 +710,7 @@ export function TransferCarReport({
               <button
                 type="button"
                 onClick={() => setSelectedMachineFilter("ALL")}
-                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2.5 !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2 sm:px-2.5 !text-[11px] sm:!text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedMachineFilter === "ALL"
                     ? "bg-[#087eaf] text-white"
                     : "text-[#4a5568] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
@@ -716,7 +722,7 @@ export function TransferCarReport({
               <button
                 type="button"
                 onClick={() => setSelectedMachineFilter("TM06")}
-                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2.5 !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2 sm:px-2.5 !text-[11px] sm:!text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedMachineFilter === "TM06"
                     ? "bg-[#b45309] text-white"
                     : "text-[#4a5568] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
@@ -727,7 +733,7 @@ export function TransferCarReport({
               <button
                 type="button"
                 onClick={() => setSelectedMachineFilter("TM07")}
-                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2.5 !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-[24px] items-center justify-center rounded-[3px] px-2 sm:px-2.5 !text-[11px] sm:!text-[11.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedMachineFilter === "TM07"
                     ? "bg-[#075985] text-white"
                     : "text-[#4a5568] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
@@ -738,7 +744,7 @@ export function TransferCarReport({
             </div>
           </div>
 
-          <div className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums whitespace-nowrap">
+          <div className="text-[10.5px] sm:text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums whitespace-nowrap">
             {isThai
               ? `วันที่มีการย้าย ${dailyChartData.activeDaysCount} วัน · แสดง ${filteredTrips.length}/${computedTrips.length} รอบ`
               : `${dailyChartData.activeDaysCount} active days · ${filteredTrips.length}/${computedTrips.length} trips`}
@@ -751,8 +757,9 @@ export function TransferCarReport({
         <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
           {/* KPI 1: Total Trips */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
-            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "จำนวนรอบขนย้าย (Trips)" : "Total Trips"}
+            <span className="sm:truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">{isThai ? "รอบขนย้าย" : "Total Trips"}</span>
+              <span className="hidden sm:inline">{isThai ? "จำนวนรอบขนย้าย (Trips)" : "Total Trips"}</span>
             </span>
             <div className="mt-0.5 flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex items-baseline gap-1">
@@ -771,8 +778,9 @@ export function TransferCarReport({
 
           {/* KPI 2: Total Strips */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
-            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "จำนวนแถบที่ย้าย (Strips)" : "Total Strips"}
+            <span className="sm:truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">{isThai ? "แถบที่ย้าย" : "Total Strips"}</span>
+              <span className="hidden sm:inline">{isThai ? "จำนวนแถบที่ย้าย (Strips)" : "Total Strips"}</span>
             </span>
             <div className="mt-0.5 flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex items-baseline gap-1">
@@ -791,8 +799,9 @@ export function TransferCarReport({
 
           {/* KPI 3: Total Weight */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
-            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "น้ำหนักรวมทั้งหมด (Weight)" : "Total Weight"}
+            <span className="sm:truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">{isThai ? "น้ำหนักรวม" : "Total Weight"}</span>
+              <span className="hidden sm:inline">{isThai ? "น้ำหนักรวมทั้งหมด (Weight)" : "Total Weight"}</span>
             </span>
             <div className="mt-0.5 flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex items-baseline gap-1">
@@ -811,8 +820,9 @@ export function TransferCarReport({
 
           {/* KPI 4: Avg Weight per Trip */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
-            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "น้ำหนักเฉลี่ยต่อรอบ (Avg/Trip)" : "Avg Weight/Trip"}
+            <span className="sm:truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">{isThai ? "เฉลี่ยต่อรอบ" : "Avg/Trip"}</span>
+              <span className="hidden sm:inline">{isThai ? "น้ำหนักเฉลี่ยต่อรอบ (Avg/Trip)" : "Avg Weight/Trip"}</span>
             </span>
             <div className="mt-0.5 flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex items-baseline gap-1">
@@ -841,10 +851,15 @@ export function TransferCarReport({
             <div className="flex items-center gap-2 min-w-0">
               <BarChart3 size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
               <div className="min-w-0">
-                <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white leading-tight truncate">
-                  {isThai
-                    ? "กราฟแสดงรอบในการย้ายแต่ละวัน (TM06 & TM07)"
-                    : "Daily Transfer Trips by Machine (TM06 & TM07)"}
+                <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white leading-tight sm:truncate">
+                  <span className="sm:hidden">
+                    {isThai ? "กราฟรอบย้ายรายวัน (TM06 & TM07)" : "Daily Trips (TM06 & TM07)"}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {isThai
+                      ? "กราฟแสดงรอบในการย้ายแต่ละวัน (TM06 & TM07)"
+                      : "Daily Transfer Trips by Machine (TM06 & TM07)"}
+                  </span>
                 </h3>
               </div>
             </div>
@@ -1163,8 +1178,8 @@ export function TransferCarReport({
         </div>
       </div>
 
-      {/* 3. Search and Quick Filter Bar (SAP Fiori Compact Table Toolbar) */}
-      <div className={`${FIORI_SURFACE_CARD} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2`}>
+      {/* 3. Search and Quick Filter Bar (SAP Fiori Compact Table Toolbar — single row on mobile) */}
+      <div className={`${FIORI_SURFACE_CARD} flex flex-row items-center justify-between gap-2 px-2.5 sm:px-3.5 py-2`}>
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <div className="relative flex-1 min-w-0 max-w-md">
             <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />

@@ -3676,8 +3676,11 @@ export function DailyReportView({
             <FileText size={15} className="sm:w-4 sm:h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[13.5px] sm:text-[15.5px] font-bold tracking-tight text-[#1d2d3e] dark:text-white flex items-center gap-2 truncate">
-              <span className="truncate">{isThai ? "รายงานประจำวัน (Daily Report)" : "Daily Production & Material Report"}</span>
+            <h2 className="text-[13.5px] sm:text-[15.5px] font-bold tracking-tight text-[#1d2d3e] dark:text-white flex items-center gap-2 sm:truncate">
+              <span className="sm:hidden">{isThai ? "รายงานประจำวัน" : "Daily Report"}</span>
+              <span className="hidden sm:inline truncate">
+                {isThai ? "รายงานประจำวัน (Daily Report)" : "Daily Production & Material Report"}
+              </span>
             </h2>
             <p className="hidden sm:block text-[11.5px] text-[#6a6d70] dark:text-slate-400 truncate">
               {isThai
@@ -3834,8 +3837,11 @@ export function DailyReportView({
           {/* KPI 1: Total Inbound Weight */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-                {isThai ? "รับเข้าคลังรวม (เครื่อง & ภายนอก)" : "Total Inbound"}
+              <span className="sm:truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                <span className="sm:hidden">{isThai ? "รับเข้าคลังรวม" : "Total Inbound"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "รับเข้าคลังรวม (เครื่อง & ภายนอก)" : "Total Inbound"}
+                </span>
               </span>
               <TrendingUp size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
             </div>
@@ -3853,8 +3859,11 @@ export function DailyReportView({
           {/* KPI 2: External Purchase Inbound Weight */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-                {isThai ? "รับเข้าภายนอก (ซื้อลูกค้า)" : "External Inbound"}
+              <span className="sm:truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                <span className="sm:hidden">{isThai ? "รับเข้าภายนอก" : "External"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "รับเข้าภายนอก (ซื้อลูกค้า)" : "External Inbound"}
+                </span>
               </span>
               <Truck size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
             </div>
@@ -3872,7 +3881,7 @@ export function DailyReportView({
           {/* KPI 3: Machine Dispensed Weight + Active Source Buildings */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
                 {isThai ? "เบิกจ่ายหน้าเครื่อง" : "Machine Dispensed"}
               </span>
               <TrendingDown size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
@@ -3894,8 +3903,11 @@ export function DailyReportView({
           {/* KPI 4: Net Movement Balance */}
           <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-                {isThai ? "ดุลเคลื่อนไหวสุทธิ" : "Net Movement Delta"}
+              <span className="sm:truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                <span className="sm:hidden">{isThai ? "ดุลสุทธิ" : "Net Delta"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "ดุลเคลื่อนไหวสุทธิ" : "Net Movement Delta"}
+                </span>
               </span>
               <ArrowRightLeft size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
             </div>
@@ -3912,8 +3924,11 @@ export function DailyReportView({
               </span>
               <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
             </div>
-            <div className="mt-0.5 truncate text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
-              {isThai ? "ผลต่างรับเข้า vs เบิกจ่าย" : "Inbound vs Dispensed Delta"}
+            <div className="mt-0.5 sm:truncate text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+              <span className="sm:hidden">{isThai ? "รับเข้า vs เบิกจ่าย" : "In vs Out"}</span>
+              <span className="hidden sm:inline">
+                {isThai ? "ผลต่างรับเข้า vs เบิกจ่าย" : "Inbound vs Dispensed Delta"}
+              </span>
             </div>
           </div>
         </div>
@@ -3928,8 +3943,11 @@ export function DailyReportView({
           <div className={FIORI_PANEL_HEADER}>
             <div className="flex items-center gap-1.5 min-w-0">
               <BarChart3 size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
-                {isThai ? "1. กราฟสรุปการรับเข้าวัตถุดิบ (SM01-04 & รับเข้าภายนอก)" : "1. Material Inbound Summary (SM01-04 & External)"}
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white sm:truncate">
+                <span className="sm:hidden">{isThai ? "1. กราฟรับเข้า (SM & ภายนอก)" : "1. Inbound (SM & Ext.)"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "1. กราฟสรุปการรับเข้าวัตถุดิบ (SM01-04 & รับเข้าภายนอก)" : "1. Material Inbound Summary (SM01-04 & External)"}
+                </span>
               </h3>
             </div>
             <span className="hidden sm:inline text-[11px] font-semibold text-[#087eaf] dark:text-[#38bdf8] whitespace-nowrap">
@@ -4039,8 +4057,11 @@ export function DailyReportView({
           <div className={FIORI_PANEL_HEADER}>
             <div className="flex items-center gap-1.5 min-w-0">
               <BarChart3 size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
-              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
-                {isThai ? "2. กราฟสรุปการเบิกจ่าย รายเครื่องจักรผลิต" : "2. Machine Dispensing Summary"}
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white sm:truncate">
+                <span className="sm:hidden">{isThai ? "2. กราฟเบิกจ่ายรายเครื่อง" : "2. Dispensing by Machine"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "2. กราฟสรุปการเบิกจ่าย รายเครื่องจักรผลิต" : "2. Machine Dispensing Summary"}
+                </span>
               </h3>
             </div>
             <span className="hidden sm:inline text-[11px] font-semibold text-[#b45309] dark:text-amber-400 whitespace-nowrap">
@@ -4135,8 +4156,11 @@ export function DailyReportView({
         <div className={FIORI_PANEL_HEADER}>
           <div className="flex items-center gap-1.5 min-w-0">
             <Building2 size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
-            <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
-              {isThai ? "สรุปการจ่ายออกแยกตามอาคาร (Outbound by Building)" : "Outbound Dispatch by Source Building"}
+            <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white sm:truncate">
+              <span className="sm:hidden">{isThai ? "จ่ายออกแยกตามอาคาร" : "Outbound by Building"}</span>
+              <span className="hidden sm:inline">
+                {isThai ? "สรุปการจ่ายออกแยกตามอาคาร (Outbound by Building)" : "Outbound Dispatch by Source Building"}
+              </span>
             </h3>
           </div>
           <div className="flex items-center gap-2 text-[11.5px] font-mono tabular-nums">
@@ -4257,8 +4281,11 @@ export function DailyReportView({
           <div className={FIORI_PANEL_HEADER}>
             <div className="flex items-center gap-1.5 min-w-0">
               <PieChartIcon size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
-              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
-                {isThai ? "3. สัดส่วนการรับเข้า-จ่ายออก ทั้ง2กะ" : "3. Inbound-Outbound Distribution (Both Shifts)"}
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white sm:truncate">
+                <span className="sm:hidden">{isThai ? "3. สัดส่วนรับเข้า-จ่ายออก" : "3. In-Out Share"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "3. สัดส่วนการรับเข้า-จ่ายออก ทั้ง2กะ" : "3. Inbound-Outbound Distribution (Both Shifts)"}
+                </span>
               </h3>
             </div>
             <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 whitespace-nowrap shrink-0">
@@ -4408,8 +4435,11 @@ export function DailyReportView({
           <div className={FIORI_PANEL_HEADER}>
             <div className="flex items-center gap-1.5 min-w-0">
               <Activity size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
-              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
-                {isThai ? "4. กราฟแนวโน้มการรับเข้า-เบิกจ่าย รายชั่วโมงในกะ" : "4. Hourly Shift Throughput Timeline"}
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white sm:truncate">
+                <span className="sm:hidden">{isThai ? "4. แนวโน้มรายชั่วโมงในกะ" : "4. Hourly Trend"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "4. กราฟแนวโน้มการรับเข้า-เบิกจ่าย รายชั่วโมงในกะ" : "4. Hourly Shift Throughput Timeline"}
+                </span>
               </h3>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-semibold shrink-0">
@@ -4565,7 +4595,12 @@ export function DailyReportView({
             </div>
             <div className="min-w-0">
               <h3 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-white flex items-center flex-wrap gap-1.5">
-                <span>{isThai ? "ส่วนที่ 1: รายงานการรับเข้าคลังทั้งหมด (เครื่องจักร SM01-SM04 & รับเข้าภายนอก)" : "Section 1: Total Warehouse Inbound Report (SM01-04 & External)"}</span>
+                <span className="sm:hidden">{isThai ? "1. ตารางรับเข้าคลัง" : "1. Inbound Table"}</span>
+                <span className="hidden sm:inline">
+                  {isThai
+                    ? "ส่วนที่ 1: รายงานการรับเข้าคลังทั้งหมด (เครื่องจักร SM01-SM04 & รับเข้าภายนอก)"
+                    : "Section 1: Total Warehouse Inbound Report (SM01-04 & External)"}
+                </span>
                 <span className="font-mono text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
                   ({smInboundRecords.length} {isThai ? "รายการ" : "records"})
                 </span>
@@ -4758,7 +4793,12 @@ export function DailyReportView({
             </div>
             <div className="min-w-0">
               <h3 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-white flex items-center flex-wrap gap-1.5">
-                <span>{isThai ? "ส่วนที่ 2: รายงานการเบิกจ่ายหน้าเครื่อง (Machine Issuance / Dispensing)" : "Section 2: Machine Dispensing Report"}</span>
+                <span className="sm:hidden">{isThai ? "2. ตารางเบิกจ่ายหน้าเครื่อง" : "2. Dispensing Table"}</span>
+                <span className="hidden sm:inline">
+                  {isThai
+                    ? "ส่วนที่ 2: รายงานการเบิกจ่ายหน้าเครื่อง (Machine Issuance / Dispensing)"
+                    : "Section 2: Machine Dispensing Report"}
+                </span>
                 <span className="font-mono text-[11.5px] font-semibold text-[#b45309] dark:text-amber-400 tabular-nums">
                   ({filteredMachineDispensingRecords.length}
                   {dispensingBuildingFilter !== "all" ? ` / ${machineDispensingRecords.length}` : ""} {isThai ? "รายการ" : "records"})
@@ -4917,8 +4957,9 @@ export function DailyReportView({
                 <Calendar size={16} className="sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
-                  <span className="truncate">
+                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 sm:truncate">
+                  <span className="sm:hidden">{isThai ? "รายงานประจำเดือน" : "Monthly Report"}</span>
+                  <span className="hidden sm:inline truncate">
                     {isThai
                       ? "รายงานประจำเดือน (Monthly Cumulative Report)"
                       : "Monthly Cumulative Production & Material Report"}
@@ -5026,8 +5067,11 @@ export function DailyReportView({
             {/* Monthly KPI 1: Cumulative Inbound */}
             <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-                  {isThai ? "ยอดรับเข้าสะสมทั้งเดือน (MTD)" : "Monthly Inbound Total"}
+                <span className="text-[10.5px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide sm:truncate">
+                  <span className="sm:hidden">{isThai ? "รับเข้าสะสม (MTD)" : "Inbound (MTD)"}</span>
+                  <span className="hidden sm:inline">
+                    {isThai ? "ยอดรับเข้าสะสมทั้งเดือน (MTD)" : "Monthly Inbound Total"}
+                  </span>
                 </span>
                 <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-cyan-500/10 text-cyan-500 shrink-0">
                   <TrendingUp size={14} className="sm:w-[18px] sm:h-[18px]" />
@@ -5048,8 +5092,11 @@ export function DailyReportView({
             {/* Monthly KPI 2: Cumulative Dispensed */}
             <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-                  {isThai ? "ยอดเบิกจ่ายสะสมทั้งเดือน (MTD)" : "Monthly Dispensed Total"}
+                <span className="text-[10.5px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide sm:truncate">
+                  <span className="sm:hidden">{isThai ? "เบิกจ่ายสะสม (MTD)" : "Dispensed (MTD)"}</span>
+                  <span className="hidden sm:inline">
+                    {isThai ? "ยอดเบิกจ่ายสะสมทั้งเดือน (MTD)" : "Monthly Dispensed Total"}
+                  </span>
                 </span>
                 <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
                   <TrendingDown size={14} className="sm:w-[18px] sm:h-[18px]" />
@@ -5070,8 +5117,11 @@ export function DailyReportView({
             {/* Monthly KPI 3: Net Balance Delta */}
             <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-                  {isThai ? "ดุลสะสมสุทธิรายเดือน" : "Monthly Net Movement Delta"}
+                <span className="text-[10.5px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide sm:truncate">
+                  <span className="sm:hidden">{isThai ? "ดุลสะสมสุทธิ" : "Net Delta"}</span>
+                  <span className="hidden sm:inline">
+                    {isThai ? "ดุลสะสมสุทธิรายเดือน" : "Monthly Net Movement Delta"}
+                  </span>
                 </span>
                 <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
                   <ArrowRightLeft size={14} className="sm:w-[18px] sm:h-[18px]" />
@@ -5090,16 +5140,22 @@ export function DailyReportView({
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-slate-500">kg</span>
               </div>
-              <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-slate-500 font-mono font-medium truncate">
-                {isThai ? "ผลต่างรับเข้าสะสม vs เบิกจ่ายสะสม" : "Cumulative Inbound vs Outbound"}
+              <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-slate-500 font-mono font-medium sm:truncate">
+                <span className="sm:hidden">{isThai ? "รับเข้า vs เบิกจ่ายสะสม" : "In vs Out MTD"}</span>
+                <span className="hidden sm:inline">
+                  {isThai ? "ผลต่างรับเข้าสะสม vs เบิกจ่ายสะสม" : "Cumulative Inbound vs Outbound"}
+                </span>
               </div>
             </div>
 
             {/* Monthly KPI 4: Active Operational Days & Machines */}
             <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-                  {isThai ? "วันที่มีธุรกรรม / เครื่องจักร" : "Active Days & Machines"}
+                <span className="text-[10.5px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide sm:truncate">
+                  <span className="sm:hidden">{isThai ? "วันทำงาน / เครื่อง" : "Days / Machines"}</span>
+                  <span className="hidden sm:inline">
+                    {isThai ? "วันที่มีธุรกรรม / เครื่องจักร" : "Active Days & Machines"}
+                  </span>
                 </span>
                 <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-purple-500/10 text-purple-500 shrink-0">
                   <Cpu size={14} className="sm:w-[18px] sm:h-[18px]" />
@@ -5113,10 +5169,17 @@ export function DailyReportView({
                   / {monthlyAnalytics.daysInMonth} {isThai ? "วัน" : "days"}
                 </span>
               </div>
-              <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-purple-600 dark:text-purple-400 font-bold truncate">
-                {isThai
-                  ? `เครื่องจักรที่เดินงาน ${monthlyAnalytics.activeMachinesCount} เครื่อง`
-                  : `${monthlyAnalytics.activeMachinesCount} Active Machines`}
+              <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-purple-600 dark:text-purple-400 font-bold sm:truncate">
+                <span className="sm:hidden">
+                  {isThai
+                    ? `เดินงาน ${monthlyAnalytics.activeMachinesCount} เครื่อง`
+                    : `${monthlyAnalytics.activeMachinesCount} Machines`}
+                </span>
+                <span className="hidden sm:inline">
+                  {isThai
+                    ? `เครื่องจักรที่เดินงาน ${monthlyAnalytics.activeMachinesCount} เครื่อง`
+                    : `${monthlyAnalytics.activeMachinesCount} Active Machines`}
+                </span>
               </div>
             </div>
           </div>
@@ -5127,20 +5190,29 @@ export function DailyReportView({
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Activity size={14} className="text-cyan-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
                 <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                  {isThai
-                    ? `1. กราฟแนวโน้มรับเข้า-จ่ายออกรายวัน ตลอดทั้งเดือน (วันที่ 1 - ${monthlyAnalytics.daysInMonth})`
-                    : `1. Daily Inbound vs Outbound Trend (Day 1 - ${monthlyAnalytics.daysInMonth})`}
+                  <span className="sm:hidden">
+                    {isThai
+                      ? `1. แนวโน้มรายวัน (วันที่ 1–${monthlyAnalytics.daysInMonth})`
+                      : `1. Daily Trend (Day 1–${monthlyAnalytics.daysInMonth})`}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {isThai
+                      ? `1. กราฟแนวโน้มรับเข้า-จ่ายออกรายวัน ตลอดทั้งเดือน (วันที่ 1 - ${monthlyAnalytics.daysInMonth})`
+                      : `1. Daily Inbound vs Outbound Trend (Day 1 - ${monthlyAnalytics.daysInMonth})`}
+                  </span>
                 </h3>
               </div>
 
               <div className="flex items-center gap-3 sm:gap-4 text-[10.5px] sm:text-xs font-bold">
                 <div className="flex items-center gap-1 sm:gap-1.5">
                   <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-xs bg-sky-500 inline-block" />
-                  <span>{isThai ? "รับเข้าคลัง (Inbound)" : "Inbound"}</span>
+                  <span className="sm:hidden">{isThai ? "รับเข้า" : "Inbound"}</span>
+                  <span className="hidden sm:inline">{isThai ? "รับเข้าคลัง (Inbound)" : "Inbound"}</span>
                 </div>
                 <div className="flex items-center gap-1 sm:gap-1.5">
                   <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-xs bg-amber-500 inline-block" />
-                  <span>{isThai ? "เบิกจ่ายหน้าเครื่อง (Outbound)" : "Outbound"}</span>
+                  <span className="sm:hidden">{isThai ? "เบิกจ่าย" : "Outbound"}</span>
+                  <span className="hidden sm:inline">{isThai ? "เบิกจ่ายหน้าเครื่อง (Outbound)" : "Outbound"}</span>
                 </div>
               </div>
             </div>
@@ -5261,9 +5333,12 @@ export function DailyReportView({
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <BarChart3 size={14} className="text-cyan-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
                   <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                    {isThai
-                      ? "2. ยอดสะสมรับเข้าแยกตามเครื่องจักร (SM)"
-                      : "2. Monthly Cumulative Inbound by Machine"}
+                    <span className="sm:hidden">{isThai ? "2. รับเข้าสะสมรายเครื่อง" : "2. Inbound by Machine"}</span>
+                    <span className="hidden sm:inline">
+                      {isThai
+                        ? "2. ยอดสะสมรับเข้าแยกตามเครื่องจักร (SM)"
+                        : "2. Monthly Cumulative Inbound by Machine"}
+                    </span>
                   </h3>
                 </div>
               </div>
@@ -5366,9 +5441,12 @@ export function DailyReportView({
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <BarChart3 size={14} className="text-amber-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
                   <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                    {isThai
-                      ? "3. ยอดสะสมเบิกจ่ายแยกตามเครื่องจักรผลิต"
-                      : "3. Monthly Cumulative Dispensing by Machine"}
+                    <span className="sm:hidden">{isThai ? "3. เบิกจ่ายสะสมรายเครื่อง" : "3. Dispensing by Machine"}</span>
+                    <span className="hidden sm:inline">
+                      {isThai
+                        ? "3. ยอดสะสมเบิกจ่ายแยกตามเครื่องจักรผลิต"
+                        : "3. Monthly Cumulative Dispensing by Machine"}
+                    </span>
                   </h3>
                 </div>
               </div>
@@ -5470,10 +5548,13 @@ export function DailyReportView({
               <div className="flex items-center justify-between gap-2 border-b pb-2 sm:pb-3 border-slate-200 dark:border-[#1e3a5f]">
                 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                   <PieChartIcon size={14} className="text-purple-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
-                  <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
-                    {isThai
-                      ? "4. สัดส่วนการรับเข้า-จ่ายออกรวมทั้งเดือน"
-                      : "4. Monthly Inbound-Outbound Distribution"}
+                  <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white sm:truncate">
+                    <span className="sm:hidden">{isThai ? "4. สัดส่วนรับเข้า-จ่ายออก" : "4. In-Out Share"}</span>
+                    <span className="hidden sm:inline">
+                      {isThai
+                        ? "4. สัดส่วนการรับเข้า-จ่ายออกรวมทั้งเดือน"
+                        : "4. Monthly Inbound-Outbound Distribution"}
+                    </span>
                   </h3>
                 </div>
               </div>
@@ -5616,7 +5697,10 @@ export function DailyReportView({
                 </div>
                 <div>
                   <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>
+                    <span className="sm:hidden">
+                      {isThai ? `ตารางสรุปรายวัน (${selectedMonth})` : `Daily Ledger (${selectedMonth})`}
+                    </span>
+                    <span className="hidden sm:inline">
                       {isThai
                         ? `ตารางสรุปยอดสะสมรายวันประจำเดือน ${selectedMonth} (Daily Cumulative MTD)`
                         : `Monthly Daily Cumulative Ledger (${selectedMonth})`}
@@ -5881,9 +5965,9 @@ export function DailyReportView({
                 <Boxes size={16} className="sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
-                  <span className="sm:hidden truncate">
-                    {isThai ? "รายงานพื้นที่จัดเก็บเหล็กสลิต" : "Slit Steel Storage Space Report"}
+                <h2 className="text-[13.5px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 sm:truncate">
+                  <span className="sm:hidden">
+                    {isThai ? "พื้นที่จัดเก็บเหล็กสลิต" : "Storage Space Report"}
                   </span>
                   <span className="hidden sm:inline truncate">
                     {isThai
@@ -6071,7 +6155,8 @@ export function DailyReportView({
                     {/* Progress Bar with Percentage Label */}
                     <div className="mt-2.5 space-y-1">
                       <div className="flex justify-between text-[9.5px] sm:text-[10px] font-bold text-cyan-300">
-                        <span>{isThai ? "ความจุรวมเต็มพิกัด" : "Full Capacity"}</span>
+                        <span className="sm:hidden">{isThai ? "เต็มพิกัด" : "Full"}</span>
+                        <span className="hidden sm:inline">{isThai ? "ความจุรวมเต็มพิกัด" : "Full Capacity"}</span>
                         <span>100%</span>
                       </div>
                       <div className="w-full bg-white/20 h-1.5 sm:h-2 rounded-full overflow-hidden">
@@ -6084,7 +6169,7 @@ export function DailyReportView({
                   <div className="bg-white/10 backdrop-blur-md rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-white/15 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-amber-300 text-[10px] sm:text-xs font-semibold truncate">
+                        <span className="text-amber-300 text-[10px] sm:text-xs font-semibold sm:truncate">
                           <span className="sm:hidden">{isThai ? "ใช้ไป" : "Used"}</span>
                           <span className="hidden sm:inline">{isThai ? "พื้นที่ใช้ไป (ตัน)" : "Used Space (Tons)"}</span>
                         </span>
@@ -6105,7 +6190,8 @@ export function DailyReportView({
                     {/* Progress Bar with Percentage Label */}
                     <div className="mt-2.5 space-y-1">
                       <div className="flex justify-between text-[9.5px] sm:text-[10px] font-bold text-amber-300">
-                        <span>{isThai ? "สัดส่วนพื้นที่ใช้ไป" : "Used Space Ratio"}</span>
+                        <span className="sm:hidden">{isThai ? "ใช้ไป" : "Used"}</span>
+                        <span className="hidden sm:inline">{isThai ? "สัดส่วนพื้นที่ใช้ไป" : "Used Space Ratio"}</span>
                         <span>{spacePercent}%</span>
                       </div>
                       <div className="w-full bg-white/20 h-1.5 sm:h-2 rounded-full overflow-hidden">
@@ -6128,7 +6214,7 @@ export function DailyReportView({
                     <div>
                       <div className="flex items-center justify-between gap-1">
                         <span
-                          className={`text-[10px] sm:text-xs font-semibold truncate ${
+                          className={`text-[10px] sm:text-xs font-semibold sm:truncate ${
                             totalRemainingSpaceTons < 0 ? "text-rose-300" : "text-emerald-300"
                           }`}
                         >
@@ -6168,7 +6254,16 @@ export function DailyReportView({
                           totalRemainingSpaceTons < 0 ? "text-rose-300" : "text-emerald-300"
                         }`}
                       >
-                        <span>
+                        <span className="sm:hidden">
+                          {totalRemainingSpaceTons < 0
+                            ? isThai
+                              ? "เกินความจุ!"
+                              : "Over Cap!"
+                            : isThai
+                            ? "คงเหลือ"
+                            : "Left"}
+                        </span>
+                        <span className="hidden sm:inline">
                           {totalRemainingSpaceTons < 0
                             ? isThai
                               ? "พื้นที่เกินความจุ!"
@@ -6197,8 +6292,11 @@ export function DailyReportView({
                     <div className="bg-white/10 dark:bg-slate-950/35 backdrop-blur-md rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-violet-300/30 dark:border-violet-400/35 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-violet-200 dark:text-violet-300 text-[10px] sm:text-xs font-semibold truncate">
-                            {isThai ? "สต๊อกปัจจุบันSAP" : "Current SAP Stock"}
+                          <span className="text-violet-200 dark:text-violet-300 text-[10px] sm:text-xs font-semibold sm:truncate">
+                            <span className="sm:hidden">{isThai ? "สต๊อก SAP" : "SAP Stock"}</span>
+                            <span className="hidden sm:inline">
+                              {isThai ? "สต๊อกปัจจุบันSAP" : "Current SAP Stock"}
+                            </span>
                           </span>
                           <span className="text-[10px] font-black font-mono tabular-nums text-violet-200 dark:text-violet-300 bg-violet-500/25 px-1.5 py-0.2 rounded border border-violet-400/35 shrink-0">
                             {filteredSpaceData.sapCurrentStockSummary.capacityPercent}%
@@ -6218,14 +6316,25 @@ export function DailyReportView({
                       {/* Progress Bar & SAP Record Count */}
                       <div className="mt-2.5 space-y-1">
                         <div className="flex justify-between gap-1 text-[9.5px] sm:text-[10px] font-bold text-violet-200 dark:text-violet-300">
-                          <span className="truncate">
-                            {filteredSpaceData.sapCurrentStockSummary.itemCount > 0
-                              ? isThai
-                                ? `SAP (${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} รายการ)`
-                                : `SAP (${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} items)`
-                              : isThai
-                              ? "ยังไม่มีข้อมูล SAP"
-                              : "No SAP Data"}
+                          <span className="sm:truncate">
+                            {filteredSpaceData.sapCurrentStockSummary.itemCount > 0 ? (
+                              <>
+                                <span className="sm:hidden">
+                                  {isThai
+                                    ? `${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} รายการ`
+                                    : `${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} items`}
+                                </span>
+                                <span className="hidden sm:inline">
+                                  {isThai
+                                    ? `SAP (${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} รายการ)`
+                                    : `SAP (${filteredSpaceData.sapCurrentStockSummary.itemCount.toLocaleString()} items)`}
+                                </span>
+                              </>
+                            ) : isThai ? (
+                              "ยังไม่มีข้อมูล SAP"
+                            ) : (
+                              "No SAP Data"
+                            )}
                           </span>
                           <span className="shrink-0">{filteredSpaceData.sapCurrentStockSummary.capacityPercent}%</span>
                         </div>
@@ -6282,8 +6391,11 @@ export function DailyReportView({
                         <Cpu size={14} className="sm:w-5 sm:h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white flex items-center gap-2 truncate">
-                          <span className="truncate">
+                        <h3 className="text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white flex items-center gap-2 sm:truncate">
+                          <span className="sm:hidden">
+                            {isThai ? "กลุ่มเครื่องท่อ TM (01–14)" : "TM Pipe (01–14)"}
+                          </span>
+                          <span className="hidden sm:inline truncate">
                             {isThai
                               ? "กลุ่มเครื่องผลิตท่อ TM (TM 01 - TM 14)"
                               : "Pipe Forming Group TM (TM 01 - TM 14)"}
@@ -6324,8 +6436,9 @@ export function DailyReportView({
                     {/* 1. มีแคร่ทั้งหมด */}
                     <div className="rounded-lg sm:rounded-xl p-2 sm:p-3 bg-slate-50 dark:bg-[#0c1930]/80 border border-slate-200/80 dark:border-[#1e3a5f] min-w-0 flex flex-col justify-between">
                       <div>
-                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
-                          {isThai ? "มีแคร่ทั้งหมด" : "Total Racks"}
+                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 sm:truncate">
+                          <span className="sm:hidden">{isThai ? "แคร่ทั้งหมด" : "Racks"}</span>
+                          <span className="hidden sm:inline">{isThai ? "มีแคร่ทั้งหมด" : "Total Racks"}</span>
                         </div>
                         <div className="mt-0.5 sm:mt-1 text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white font-mono tabular-nums leading-tight">
                           <span className="text-cyan-600 dark:text-cyan-400">
@@ -6342,7 +6455,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                          <span>{isThai ? "สัดส่วนความจุ" : "Capacity"}</span>
+                          <span className="sm:hidden">{isThai ? "ความจุ" : "Cap."}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนความจุ" : "Capacity"}</span>
                           <span>100%</span>
                         </div>
                         <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -6375,7 +6489,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-sky-700 dark:text-sky-300">
-                          <span>{isThai ? "สัดส่วนใช้ไป" : "Used Ratio"}</span>
+                          <span className="sm:hidden">{isThai ? "ใช้ไป" : "Used"}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนใช้ไป" : "Used Ratio"}</span>
                           <span>{tm.usagePercent}%</span>
                         </div>
                         <div className="w-full bg-sky-200/60 dark:bg-sky-900/60 h-1.5 rounded-full overflow-hidden">
@@ -6406,7 +6521,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                          <span>{isThai ? "สัดส่วนคงเหลือ" : "Remaining"}</span>
+                          <span className="sm:hidden">{isThai ? "คงเหลือ" : "Left"}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนคงเหลือ" : "Remaining"}</span>
                           <span>{Math.max(0, 100 - tm.usagePercent)}%</span>
                         </div>
                         <div className="w-full bg-emerald-200/60 dark:bg-emerald-900/60 h-1.5 rounded-full overflow-hidden">
@@ -6461,8 +6577,11 @@ export function DailyReportView({
                         <Layers size={14} className="sm:w-5 sm:h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white flex items-center gap-2 truncate">
-                          <span className="truncate">
+                        <h3 className="text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white flex items-center gap-2 sm:truncate">
+                          <span className="sm:hidden">
+                            {isThai ? "กลุ่มตัวซี CF (1, 2, 4, 5)" : "CF C-Channel (1,2,4,5)"}
+                          </span>
+                          <span className="hidden sm:inline truncate">
                             {isThai
                               ? "กลุ่มเครื่องผลิตตัวซี CF (CF 1, CF 2, CF 4, CF 5)"
                               : "C-Channel Group CF (CF 1, CF 2, CF 4, CF 5)"}
@@ -6503,8 +6622,9 @@ export function DailyReportView({
                     {/* 1. มีแคร่ทั้งหมด */}
                     <div className="rounded-lg sm:rounded-xl p-2 sm:p-3 bg-slate-50 dark:bg-[#0c1930]/80 border border-slate-200/80 dark:border-[#1e3a5f] min-w-0 flex flex-col justify-between">
                       <div>
-                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
-                          {isThai ? "มีแคร่ทั้งหมด" : "Total Racks"}
+                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 sm:truncate">
+                          <span className="sm:hidden">{isThai ? "แคร่ทั้งหมด" : "Racks"}</span>
+                          <span className="hidden sm:inline">{isThai ? "มีแคร่ทั้งหมด" : "Total Racks"}</span>
                         </div>
                         <div className="mt-0.5 sm:mt-1 text-xs sm:text-sm md:text-base font-black text-slate-800 dark:text-white font-mono tabular-nums leading-tight">
                           <span className="text-indigo-600 dark:text-indigo-400">
@@ -6521,7 +6641,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                          <span>{isThai ? "สัดส่วนความจุ" : "Capacity"}</span>
+                          <span className="sm:hidden">{isThai ? "ความจุ" : "Cap."}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนความจุ" : "Capacity"}</span>
                           <span>100%</span>
                         </div>
                         <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -6554,7 +6675,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-sky-700 dark:text-sky-300">
-                          <span>{isThai ? "สัดส่วนใช้ไป" : "Used Ratio"}</span>
+                          <span className="sm:hidden">{isThai ? "ใช้ไป" : "Used"}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนใช้ไป" : "Used Ratio"}</span>
                           <span>{cf.usagePercent}%</span>
                         </div>
                         <div className="w-full bg-sky-200/60 dark:bg-sky-900/60 h-1.5 rounded-full overflow-hidden">
@@ -6585,7 +6707,8 @@ export function DailyReportView({
                       </div>
                       <div className="mt-1.5 space-y-0.5">
                         <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                          <span>{isThai ? "สัดส่วนคงเหลือ" : "Remaining"}</span>
+                          <span className="sm:hidden">{isThai ? "คงเหลือ" : "Left"}</span>
+                          <span className="hidden sm:inline">{isThai ? "สัดส่วนคงเหลือ" : "Remaining"}</span>
                           <span>{Math.max(0, 100 - cf.usagePercent)}%</span>
                         </div>
                         <div className="w-full bg-emerald-200/60 dark:bg-emerald-900/60 h-1.5 rounded-full overflow-hidden">
@@ -6626,7 +6749,10 @@ export function DailyReportView({
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 pb-3 mb-3 border-b border-[#e5edf2] dark:border-[#1e3a5f]">
                 <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-bold text-slate-800 dark:text-slate-100">
                   <Building2 size={16} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-                  <span>
+                  <span className="sm:hidden">
+                    {isThai ? "พื้นที่รวมแต่ละอาคาร" : "Space by Building"}
+                  </span>
+                  <span className="hidden sm:inline">
                     {isThai
                       ? "ปริมาณพื้นที่รวมทั้งหมดของแต่ละอาคาร & เลือกอาคารคลังสินค้า"
                       : "Total Space per Building & Warehouse Building Selector"}
@@ -6843,13 +6969,18 @@ export function DailyReportView({
                     <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <span>{isThai ? "ข้อมูลวัตถุดิบ" : "Raw Material Summary"}</span>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
-                        {filteredSpaceData.selectedBuilding
-                          ? isThai
+                        {filteredSpaceData.selectedBuilding ? (
+                          isThai
                             ? filteredSpaceData.selectedBuilding.buildingNameTh
                             : filteredSpaceData.selectedBuilding.buildingNameEn
-                          : isThai
-                          ? "ทุกอาคาร (H, F, E9, E10, I)"
-                          : "All Buildings (H, F, E9, E10, I)"}
+                        ) : (
+                          <>
+                            <span className="sm:hidden">{isThai ? "ทุกอาคาร" : "All"}</span>
+                            <span className="hidden sm:inline">
+                              {isThai ? "ทุกอาคาร (H, F, E9, E10, I)" : "All Buildings (H, F, E9, E10, I)"}
+                            </span>
+                          </>
+                        )}
                       </span>
                     </h3>
                     <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -6972,7 +7103,10 @@ export function DailyReportView({
                   </div>
                   <div>
                     <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <span>
+                      <span className="sm:hidden">
+                        {isThai ? "ตารางพื้นที่หน้าเครื่อง (TM / CF)" : "Machine Staging Table (TM / CF)"}
+                      </span>
+                      <span className="hidden sm:inline">
                         {isThai
                           ? "ส่วนที่ 2: รายงานพื้นที่วางวัตถุดิบรอผลิตหน้าเครื่องจักร (TM 1-14 / CF 1, 2, 4, 5)"
                           : "Part 2: Pre-Production Machine Staging Area Report (TM 1-14 / CF 1, 2, 4, 5)"}
@@ -6986,27 +7120,28 @@ export function DailyReportView({
                   </div>
                 </div>
 
-                {/* Machine Category & Activity Filter (SAP Fiori) */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">
+                {/* Machine Category & Activity Filter (SAP Fiori — Mobile: tidy 1-row grid; Desktop: inline) */}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <span className="hidden sm:inline text-[13px] text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">
                       {isThai ? "กลุ่มเครื่อง:" : "Category:"}
                     </span>
                     <select
+                      aria-label={isThai ? "กลุ่มเครื่องจักร" : "Machine Category"}
                       value={spaceMachineCategoryFilter}
                       onChange={(e) =>
                         setSpaceMachineCategoryFilter(e.target.value as "all" | "pipe" | "c_channel")
                       }
-                      className={`${FIORI_CONTROL_INPUT} px-2.5 cursor-pointer`}
+                      className={`${FIORI_CONTROL_INPUT} w-full sm:w-auto min-w-0 px-2 sm:px-2.5 !text-[11.5px] sm:!text-[13px] cursor-pointer`}
                     >
                       <option value="all" className="bg-white dark:bg-[#111e38]">
-                        {isThai ? "ทุกกลุ่มเครื่องจักร (18 เครื่อง)" : "All Machines (18)"}
+                        {isThai ? "ทุกกลุ่มเครื่อง (18 เครื่อง)" : "All Machines (18)"}
                       </option>
                       <option value="pipe" className="bg-white dark:bg-[#111e38]">
-                        {isThai ? "เครื่องผลิตท่อ (TM 01 - TM 14)" : "Pipe Forming (TM 01 - TM 14)"}
+                        {isThai ? "เครื่องผลิตท่อ (TM 01–14)" : "Pipe Forming (TM 01–14)"}
                       </option>
                       <option value="c_channel" className="bg-white dark:bg-[#111e38]">
-                        {isThai ? "เครื่องผลิตตัวซี (CF 1, 2, 4, 5)" : "C-Channel (CF 1, 2, 4, 5)"}
+                        {isThai ? "เครื่องตัวซี (CF 1, 2, 4, 5)" : "C-Channel (CF 1, 2, 4, 5)"}
                       </option>
                     </select>
                   </div>
@@ -7014,15 +7149,26 @@ export function DailyReportView({
                   <button
                     type="button"
                     onClick={() => setShowOnlyActiveMachines((prev) => !prev)}
-                    className={showOnlyActiveMachines ? FIORI_BTN_CRITICAL : FIORI_BTN_SECONDARY}
+                    className={`${showOnlyActiveMachines ? FIORI_BTN_CRITICAL : FIORI_BTN_SECONDARY} !px-2.5 sm:!px-3.5 !text-[11.5px] sm:!text-[13px] shrink-0`}
                   >
-                    {showOnlyActiveMachines
-                      ? isThai
-                        ? "แสดงครบทุกเครื่องจักร"
-                        : "Show All Machines"
-                      : isThai
-                      ? "เฉพาะเครื่องที่มีวัตถุดิบ"
-                      : "Active Machines Only"}
+                    <span className="sm:hidden">
+                      {showOnlyActiveMachines
+                        ? isThai
+                          ? "แสดงทั้งหมด"
+                          : "Show All"
+                        : isThai
+                        ? "เฉพาะมีวัตถุดิบ"
+                        : "Active Only"}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {showOnlyActiveMachines
+                        ? isThai
+                          ? "แสดงครบทุกเครื่องจักร"
+                          : "Show All Machines"
+                        : isThai
+                        ? "เฉพาะเครื่องที่มีวัตถุดิบ"
+                        : "Active Machines Only"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -7037,13 +7183,21 @@ export function DailyReportView({
 
                 return (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-[10.5px] sm:text-xs border-collapse">
+                    <table className="w-full text-left text-[10px] sm:text-xs border-collapse">
                       <thead>
                         <tr className="bg-slate-100 dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-[#1e3a5f] whitespace-nowrap">
-                          <th className="!p-1.5 sm:!p-3 !text-center w-10 sm:w-14">#</th>
-                          <th className="!p-1.5 sm:!p-3 !text-left">{isThai ? "เครื่องจักร" : "Machine"}</th>
-                          <th className="!p-1.5 sm:!p-3 !text-center w-[42%] sm:w-[48%] min-w-[140px]">{isThai ? "อัตราใช้พื้นที่" : "Utilization"}</th>
-                          <th className="!p-1.5 sm:!p-3 !text-center min-w-[190px] sm:min-w-[220px]">{isThai ? "สถานะการผลิต" : "Production Status"}</th>
+                          <th className="!px-1 !py-1.5 sm:!p-3 !text-center w-6 sm:w-14">#</th>
+                          <th className="!px-1 !py-1.5 sm:!p-3 !text-left w-[44px] sm:w-auto">
+                            <span className="sm:hidden">{isThai ? "เครื่อง" : "M/C"}</span>
+                            <span className="hidden sm:inline">{isThai ? "เครื่องจักร" : "Machine"}</span>
+                          </th>
+                          <th className="!px-1 !py-1.5 sm:!p-3 !text-center sm:w-[46%] sm:min-w-[140px]">
+                            <span className="sm:hidden">{isThai ? "พื้นที่ใช้" : "Usage"}</span>
+                            <span className="hidden sm:inline">{isThai ? "อัตราใช้พื้นที่" : "Utilization"}</span>
+                          </th>
+                          <th className="!px-1 !py-1.5 sm:!p-3 !text-center sm:min-w-[220px]">
+                            {isThai ? "สถานะการผลิต" : "Production Status"}
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
@@ -7061,13 +7215,15 @@ export function DailyReportView({
                               key={m.machineId}
                               className="hover:bg-amber-50/30 dark:hover:bg-amber-950/15 transition-colors whitespace-nowrap"
                             >
-                              <td className="!p-1.5 sm:!p-3 !text-center font-mono text-slate-400 tabular-nums">{idx + 1}</td>
-                              <td className="!p-1.5 sm:!p-3 !text-left font-mono font-black text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                              <td className="!px-1 !py-1.5 sm:!p-3 !text-center font-mono text-[10px] sm:text-xs text-slate-400 tabular-nums">
+                                {idx + 1}
+                              </td>
+                              <td className="!px-1 !py-1.5 sm:!p-3 !text-left font-mono font-black text-[10.5px] sm:text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
                                 {m.machineCode}
                               </td>
-                              <td className="!p-1.5 sm:!p-3">
-                                <div className="w-full flex items-center gap-2 sm:gap-3">
-                                  <div className="flex-1 min-w-[80px] bg-slate-200 dark:bg-slate-700 h-2 sm:h-2.5 rounded-full overflow-hidden">
+                              <td className="!px-1 !py-1.5 sm:!p-3">
+                                <div className="w-full flex items-center gap-1 sm:gap-3">
+                                  <div className="flex-1 min-w-[28px] sm:min-w-[80px] bg-slate-200 dark:bg-slate-700 h-1.5 sm:h-2.5 rounded-full overflow-hidden">
                                     <div
                                       className={`h-full rounded-full transition-all duration-300 ${
                                         m.utilizationPercent >= 85
@@ -7079,12 +7235,12 @@ export function DailyReportView({
                                       style={{ width: `${Math.min(100, m.utilizationPercent)}%` }}
                                     />
                                   </div>
-                                  <span className="font-mono tabular-nums font-bold text-[10px] sm:text-[11px] w-8 sm:w-9 shrink-0 text-right">
+                                  <span className="font-mono tabular-nums font-bold text-[10px] sm:text-[11px] w-7 sm:w-9 shrink-0 text-right">
                                     {m.utilizationPercent}%
                                   </span>
                                 </div>
                               </td>
-                              <td className="!p-1.5 sm:!p-2.5 !text-center min-w-[190px] sm:min-w-[220px]">
+                              <td className="!px-1 !py-1.5 sm:!p-2.5 !text-center sm:min-w-[220px]">
                                 {(() => {
                                   const prodStatus = machineProductionStatus[m.machineId] || {
                                     waitingMoveInActive: false,
@@ -7102,92 +7258,106 @@ export function DailyReportView({
                                   const showSlit = !isMoveInSelected;
 
                                   return (
-                                    <div className="flex flex-row items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
-                                        {/* 1) รอย้ายเข้า */}
-                                        {showMoveIn && (
-                                          <div
-                                            className={`flex items-center gap-2 px-2 py-1 rounded-[4px] border text-[12px] transition-colors ${
-                                              prodStatus.waitingMoveInActive
-                                                ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200"
-                                                : "bg-[#f8fafc] dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
-                                            }`}
-                                          >
-                                            <label className="flex items-center gap-1.5 cursor-pointer select-none font-semibold shrink-0">
-                                              <input
-                                                type="checkbox"
-                                                checked={prodStatus.waitingMoveInActive}
-                                                onChange={(e) => {
-                                                  const isChecked = e.target.checked;
-                                                  handleUpdateProductionStatus(m.machineId, {
-                                                    waitingMoveInActive: isChecked,
-                                                    waitingMoveInCoils: isChecked ? (prodStatus.waitingMoveInCoils || 0) : 0,
-                                                    waitingSlitActive: false,
-                                                    waitingSlitCoils: 0,
-                                                  });
-                                                }}
-                                                className="rounded-[3px] border-[#b9c9d2] text-[#b45309] focus:ring-[#b45309] cursor-pointer w-3.5 h-3.5"
-                                              />
-                                              <span className={prodStatus.waitingMoveInActive ? "text-[#b45309] dark:text-amber-300 font-semibold" : "text-slate-600 dark:text-slate-300"}>
-                                                {isThai ? "รอย้ายเข้า" : "Wait In"}
-                                              </span>
-                                            </label>
+                                    <div className="flex flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap">
+                                      {/* 1) รอย้ายเข้า */}
+                                      {showMoveIn && (
+                                        <div
+                                          className={`flex items-center gap-1 sm:gap-2 px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-[4px] border text-[10px] sm:text-[12px] transition-colors ${
+                                            prodStatus.waitingMoveInActive
+                                              ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200"
+                                              : "bg-[#f8fafc] dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
+                                          }`}
+                                        >
+                                          <label className="flex items-center gap-1 sm:gap-1.5 cursor-pointer select-none font-semibold shrink-0">
+                                            <input
+                                              type="checkbox"
+                                              checked={prodStatus.waitingMoveInActive}
+                                              onChange={(e) => {
+                                                const isChecked = e.target.checked;
+                                                handleUpdateProductionStatus(m.machineId, {
+                                                  waitingMoveInActive: isChecked,
+                                                  waitingMoveInCoils: isChecked ? (prodStatus.waitingMoveInCoils || 0) : 0,
+                                                  waitingSlitActive: false,
+                                                  waitingSlitCoils: 0,
+                                                });
+                                              }}
+                                              className="rounded-[3px] border-[#b9c9d2] text-[#b45309] focus:ring-[#b45309] cursor-pointer w-3 h-3 sm:w-3.5 sm:h-3.5"
+                                            />
+                                            <span
+                                              className={
+                                                prodStatus.waitingMoveInActive
+                                                  ? "text-[#b45309] dark:text-amber-300 font-semibold"
+                                                  : "text-slate-600 dark:text-slate-300"
+                                              }
+                                            >
+                                              {isThai ? "รอย้ายเข้า" : "Wait In"}
+                                            </span>
+                                          </label>
 
-                                            <div className="flex items-center gap-1 shrink-0">
-                                              <input
-                                                type="number"
-                                                min={0}
-                                                value={prodStatus.waitingMoveInCoils || ""}
-                                                placeholder="0"
-                                                onChange={(e) => {
-                                                  const val = parseInt(e.target.value, 10);
-                                                  const num = isNaN(val) ? 0 : Math.max(0, val);
-                                                  handleUpdateProductionStatus(m.machineId, {
-                                                    waitingMoveInCoils: num,
-                                                    waitingMoveInActive: num > 0 ? true : prodStatus.waitingMoveInActive,
-                                                    ...(num > 0 ? { waitingSlitActive: false, waitingSlitCoils: 0 } : {}),
-                                                  });
-                                                }}
-                                                className={`h-[26px] w-14 px-1.5 text-center font-mono tabular-nums font-bold !text-[13px] rounded-[4px] border focus:outline-none ${
-                                                  prodStatus.waitingMoveInActive
-                                                    ? "bg-white dark:bg-[#041029] border-[#b45309] text-[#b45309] dark:text-amber-300"
-                                                    : "bg-white dark:bg-[#041029] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
-                                                }`}
-                                              />
-                                              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{isThai ? "แถบ" : "coils"}</span>
-                                            </div>
+                                          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                                            <input
+                                              type="number"
+                                              min={0}
+                                              value={prodStatus.waitingMoveInCoils || ""}
+                                              placeholder="0"
+                                              onChange={(e) => {
+                                                const val = parseInt(e.target.value, 10);
+                                                const num = isNaN(val) ? 0 : Math.max(0, val);
+                                                handleUpdateProductionStatus(m.machineId, {
+                                                  waitingMoveInCoils: num,
+                                                  waitingMoveInActive: num > 0 ? true : prodStatus.waitingMoveInActive,
+                                                  ...(num > 0 ? { waitingSlitActive: false, waitingSlitCoils: 0 } : {}),
+                                                });
+                                              }}
+                                              className={`h-[21px] sm:h-[26px] w-8 sm:w-14 px-0.5 sm:px-1.5 text-center font-mono tabular-nums font-bold !text-[10.5px] sm:!text-[13px] rounded-[3px] sm:rounded-[4px] border focus:outline-none ${
+                                                prodStatus.waitingMoveInActive
+                                                  ? "bg-white dark:bg-[#041029] border-[#b45309] text-[#b45309] dark:text-amber-300"
+                                                  : "bg-white dark:bg-[#041029] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
+                                              }`}
+                                            />
+                                            <span className="text-[9.5px] sm:text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                                              {isThai ? "แถบ" : "c"}
+                                            </span>
                                           </div>
-                                        )}
+                                        </div>
+                                      )}
 
-                                        {/* 2) รอสลิต */}
-                                        {showSlit && (
-                                          <div
-                                            className={`flex items-center gap-2 px-2 py-1 rounded-[4px] border text-[12px] transition-colors ${
-                                              prodStatus.waitingSlitActive
-                                                ? "bg-[#edf7fb] dark:bg-[#0d223f] border-[#087eaf] dark:border-[#38bdf8] text-[#075985] dark:text-[#38bdf8]"
-                                                : "bg-[#f8fafc] dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
-                                            }`}
-                                          >
-                                            <label className="flex items-center gap-1.5 cursor-pointer select-none font-semibold shrink-0">
-                                              <input
-                                                type="checkbox"
-                                                checked={prodStatus.waitingSlitActive}
-                                                onChange={(e) => {
-                                                  const isChecked = e.target.checked;
-                                                  handleUpdateProductionStatus(m.machineId, {
-                                                    waitingSlitActive: isChecked,
-                                                    waitingSlitCoils: 0,
-                                                    waitingMoveInActive: false,
-                                                    waitingMoveInCoils: 0,
-                                                  });
-                                                }}
-                                                className="rounded-[3px] border-[#b9c9d2] text-[#087eaf] focus:ring-[#087eaf] cursor-pointer w-3.5 h-3.5"
-                                              />
-                                              <span className={prodStatus.waitingSlitActive ? "text-[#075985] dark:text-[#38bdf8] font-semibold" : "text-slate-600 dark:text-slate-300"}>
-                                                {isThai ? "รอสลิต" : "Wait Slit"}
-                                              </span>
-                                            </label>
-                                          </div>
-                                        )}
+                                      {/* 2) รอสลิต */}
+                                      {showSlit && (
+                                        <div
+                                          className={`flex items-center gap-1 sm:gap-2 px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-[4px] border text-[10px] sm:text-[12px] transition-colors ${
+                                            prodStatus.waitingSlitActive
+                                              ? "bg-[#edf7fb] dark:bg-[#0d223f] border-[#087eaf] dark:border-[#38bdf8] text-[#075985] dark:text-[#38bdf8]"
+                                              : "bg-[#f8fafc] dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
+                                          }`}
+                                        >
+                                          <label className="flex items-center gap-1 sm:gap-1.5 cursor-pointer select-none font-semibold shrink-0">
+                                            <input
+                                              type="checkbox"
+                                              checked={prodStatus.waitingSlitActive}
+                                              onChange={(e) => {
+                                                const isChecked = e.target.checked;
+                                                handleUpdateProductionStatus(m.machineId, {
+                                                  waitingSlitActive: isChecked,
+                                                  waitingSlitCoils: 0,
+                                                  waitingMoveInActive: false,
+                                                  waitingMoveInCoils: 0,
+                                                });
+                                              }}
+                                              className="rounded-[3px] border-[#b9c9d2] text-[#087eaf] focus:ring-[#087eaf] cursor-pointer w-3 h-3 sm:w-3.5 sm:h-3.5"
+                                            />
+                                            <span
+                                              className={
+                                                prodStatus.waitingSlitActive
+                                                  ? "text-[#075985] dark:text-[#38bdf8] font-semibold"
+                                                  : "text-slate-600 dark:text-slate-300"
+                                              }
+                                            >
+                                              {isThai ? "รอสลิต" : "Wait Slit"}
+                                            </span>
+                                          </label>
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 })()}
@@ -7198,25 +7368,34 @@ export function DailyReportView({
                       </tbody>
                       <tfoot className="bg-slate-100 dark:bg-[#0c1930] font-bold border-t-2 border-slate-300 dark:border-[#1e3a5f] whitespace-nowrap">
                         <tr>
-                          <td colSpan={2} className="!p-1.5 sm:!p-3 !text-left uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                            {isThai ? "รวมพื้นที่หน้าเครื่องจักรทั้งหมด (Total)" : "All Machines Total"}
+                          <td colSpan={2} className="!px-1.5 !py-2 sm:!p-3 !text-left uppercase tracking-wider text-[10px] sm:text-xs text-slate-700 dark:text-slate-200">
+                            <span className="sm:hidden">{isThai ? "รวมทั้งหมด" : "Total"}</span>
+                            <span className="hidden sm:inline">
+                              {isThai ? "รวมพื้นที่หน้าเครื่องจักรทั้งหมด (Total)" : "All Machines Total"}
+                            </span>
                           </td>
-                          <td className="!p-1.5 sm:!p-3 !text-right font-mono tabular-nums font-black">
+                          <td className="!px-1 !py-2 sm:!p-3 !text-right font-mono tabular-nums font-black text-[10.5px] sm:text-xs">
                             {storageSpaceAnalytics.machineUtilizationPercent}%
                           </td>
-                          <td className="!p-1.5 sm:!p-3 !text-center font-mono text-[10.5px] sm:text-xs min-w-[190px] sm:min-w-[220px]">
+                          <td className="!px-1 !py-2 sm:!p-3 !text-center font-mono text-[10px] sm:text-xs sm:min-w-[220px]">
                             <div className="flex flex-col items-center justify-center gap-0.5 sm:gap-1 whitespace-nowrap">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <span className="inline-block w-2 h-2 rounded-full bg-amber-500"></span>
-                                <span className="text-slate-600 dark:text-slate-300 font-semibold">{isThai ? "รอย้ายเข้าทั้งหมด:" : "Total Wait In:"}</span>
+                              <div className="flex items-center justify-center gap-1 sm:gap-1.5">
+                                <span className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-500"></span>
+                                <span className="text-slate-600 dark:text-slate-300 font-semibold">
+                                  <span className="sm:hidden">{isThai ? "รอย้ายเข้า:" : "Wait In:"}</span>
+                                  <span className="hidden sm:inline">{isThai ? "รอย้ายเข้าทั้งหมด:" : "Total Wait In:"}</span>
+                                </span>
                                 <strong className="text-amber-600 dark:text-amber-400 font-bold tabular-nums">
                                   {totalWaitingMoveIn.toLocaleString()}
                                 </strong>
                                 <span className="text-slate-400">{isThai ? "แถบ" : "coils"}</span>
                               </div>
-                              <div className="flex items-center justify-center gap-1.5">
-                                <span className="inline-block w-2 h-2 rounded-full bg-blue-500"></span>
-                                <span className="text-slate-600 dark:text-slate-300 font-semibold">{isThai ? "รอสลิตทั้งหมด:" : "Total Wait Slit:"}</span>
+                              <div className="flex items-center justify-center gap-1 sm:gap-1.5">
+                                <span className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-blue-500"></span>
+                                <span className="text-slate-600 dark:text-slate-300 font-semibold">
+                                  <span className="sm:hidden">{isThai ? "รอสลิต:" : "Wait Slit:"}</span>
+                                  <span className="hidden sm:inline">{isThai ? "รอสลิตทั้งหมด:" : "Total Wait Slit:"}</span>
+                                </span>
                                 <strong className="text-blue-600 dark:text-blue-400 font-bold tabular-nums">
                                   {totalWaitingSlit.toLocaleString()}
                                 </strong>

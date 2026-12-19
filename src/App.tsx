@@ -2268,48 +2268,6 @@ function WmsApp({
                 )}
                 <ArrowLeftRight size={12} className="shrink-0 opacity-80" />
               </button>
-
-              <button
-                type="button"
-                className="theme-toggle-btn"
-                onClick={toggleTheme}
-                title={
-                  theme === "dark"
-                    ? (language === "th" ? "สลับเป็นโหมดสว่าง (Light Mode)" : "Switch to Light Mode")
-                    : (language === "th" ? "สลับเป็นโหมดมืด (Dark Mode)" : "Switch to Dark Mode")
-                }
-              >
-                {theme === "dark" ? (
-                  <>
-                    <Sun size={13} className="theme-icon sun-icon" />
-                    <span className="hidden sm:inline">{language === "th" ? "โหมดสว่าง" : "Light"}</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon size={13} className="theme-icon moon-icon" />
-                    <span className="hidden sm:inline">{language === "th" ? "โหมดมืด" : "Dark"}</span>
-                  </>
-                )}
-              </button>
-
-              <div className="lang-switcher">
-                <button
-                  type="button"
-                  className={`lang-btn ${language === "th" ? "active" : ""}`}
-                  onClick={() => setLanguage("th")}
-                  title={translations.switchToTh}
-                >
-                  TH
-                </button>
-                <button
-                  type="button"
-                  className={`lang-btn ${language === "en" ? "active" : ""}`}
-                  onClick={() => setLanguage("en")}
-                  title={translations.switchToEn}
-                >
-                  EN
-                </button>
-              </div>
             </div>
           </div>
         </header>
@@ -3272,6 +3230,81 @@ function WmsApp({
                   </div>
                 )}
               </nav>
+            </div>
+
+            {/* Bottom Sidebar Utility Controls: Light/Dark Theme Toggle & Language Switcher */}
+            <div
+              className={`mt-auto w-full pt-2.5 border-t border-slate-200/80 dark:border-sky-500/20 shrink-0 ${
+                sidebarCollapsed
+                  ? "flex flex-col items-center gap-1.5 pb-1"
+                  : "flex items-center justify-between gap-2 px-0.5 pt-3 pb-1"
+              }`}
+            >
+              <button
+                type="button"
+                className={`theme-toggle-btn ${
+                  sidebarCollapsed
+                    ? "!w-9 !h-9 !p-0 justify-center"
+                    : "flex-1 justify-center !h-[32px] !px-2.5"
+                }`}
+                onClick={toggleTheme}
+                title={
+                  theme === "dark"
+                    ? language === "th"
+                      ? "สลับเป็นโหมดสว่าง (Light Mode)"
+                      : "Switch to Light Mode"
+                    : language === "th"
+                    ? "สลับเป็นโหมดมืด (Dark Mode)"
+                    : "Switch to Dark Mode"
+                }
+              >
+                {theme === "dark" ? (
+                  <>
+                    <Sun size={14} className="theme-icon sun-icon shrink-0" />
+                    {!sidebarCollapsed && (
+                      <span className="text-[11.5px] font-semibold whitespace-nowrap">
+                        {language === "th" ? "โหมดสว่าง" : "Light"}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Moon size={14} className="theme-icon moon-icon shrink-0" />
+                    {!sidebarCollapsed && (
+                      <span className="text-[11.5px] font-semibold whitespace-nowrap">
+                        {language === "th" ? "โหมดมืด" : "Dark"}
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+
+              <div
+                className={`lang-switcher shrink-0 ${
+                  sidebarCollapsed ? "!flex-col !h-auto !w-9 !p-[2px] !gap-[2px]" : "!h-[32px]"
+                }`}
+              >
+                <button
+                  type="button"
+                  className={`lang-btn ${language === "th" ? "active" : ""} ${
+                    sidebarCollapsed ? "!w-full !h-[22px] !px-0 !text-[10px]" : ""
+                  }`}
+                  onClick={() => setLanguage("th")}
+                  title={translations.switchToTh}
+                >
+                  TH
+                </button>
+                <button
+                  type="button"
+                  className={`lang-btn ${language === "en" ? "active" : ""} ${
+                    sidebarCollapsed ? "!w-full !h-[22px] !px-0 !text-[10px]" : ""
+                  }`}
+                  onClick={() => setLanguage("en")}
+                  title={translations.switchToEn}
+                >
+                  EN
+                </button>
+              </div>
             </div>
           </aside>
 

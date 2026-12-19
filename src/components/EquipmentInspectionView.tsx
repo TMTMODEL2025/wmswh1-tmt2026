@@ -591,7 +591,7 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
             <button
               type="button"
               onClick={handleExportExcel}
-              className={`hidden sm:inline-flex ${EQ_BTN_SECONDARY}`}
+              className={EQ_BTN_SECONDARY.replace("inline-flex", "hidden sm:inline-flex")}
             >
               <FileSpreadsheet size={13} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
               <span>ส่งออก Excel</span>
